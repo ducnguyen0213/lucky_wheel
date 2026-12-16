@@ -26,6 +26,13 @@ export const THIRD_PRIZE_NAMES = [
 /** Hai người này được xét trước. Cả hai đủ điều kiện thì mỗi người xác suất 1/2. */
 export const THIRD_PRIORITY_NAMES = ['Nguyễn Đình Thi', 'Hoàng Trung Kiên'] as const;
 
+/** Khách mời: vẫn hiện trên vòng quay nhưng không được trúng Giải Nhì và Giải Ba, kể cả khi được thêm vào cột giải. */
+export const GUEST_NAMES = [
+  'Lê Khắc Thuyết', 'Bùi Anh Tuấn', 'Phạm Văn Dinh', 'Lê Văn Thuỷ', 'Phạm Văn Giáp', 'Phạm Đức Nghiệm',
+  'Nguyễn Thế Tĩnh', 'Nguyễn Minh Nghĩa', 'Hoàng Văn Hội', 'Lê Xuân Lâm', 'Hy Thanh Tùng', 'Trần Văn Dũng',
+  'Phạm Thị Mai Hương',
+] as const;
+
 /** Danh sách người được xét từng hạng. Chỉ Giải Nhất xét theo thứ tự. */
 export interface WinnerLists {
   1: readonly string[];
@@ -108,7 +115,8 @@ export function eligible(
     const reserved = new Set([...namesForTier(1, lists), ...(lists?.priority ?? THIRD_PRIORITY_NAMES)].map(normalizeName));
     names = people.map((person) => person.name).filter((name) => !reserved.has(normalizeName(name)));
   }
-  return names.flatMap((name) => {
+  const guests = new Set(tier === 1 ? [] : GUEST_NAMES.map(normalizeName));
+  return names.filter((name) => !guests.has(normalizeName(name))).flatMap((name) => {
     const person = byName.get(normalizeName(name));
     if (!person || person.active === false || person.present === false || won.has(person.id)) return [];
     return [person];

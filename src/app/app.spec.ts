@@ -171,10 +171,10 @@ describe('DrawStore', () => {
     await store.load();
     expect(store.winnerLists()[3]).toContain('Nguyễn Đình Thi');
     while (store.winnerLists()[3].length) store.removeWinner(3, 0);
-    store.addWinner(3, 'Hoàng Văn Hội');
+    store.addWinner(3, 'Hà Xuân Sơn');
 
     store.draw();
-    expect(store.pending()?.personName).toBe('Hoàng Văn Hội');
+    expect(store.pending()?.personName).toBe('Hà Xuân Sơn');
   });
 
   it('thêm được người ngoài danh sách gốc và người đó có trên vòng quay', async () => {

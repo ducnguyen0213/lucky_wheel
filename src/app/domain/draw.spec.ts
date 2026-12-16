@@ -93,6 +93,15 @@ describe('draw', () => {
     expect(pickWinner(2, cast(['Phạm Thị Son']), [], () => 2, secondLists)?.person.name).toBe('Lê Thị Phượng');
   });
 
+  it('khách mời không trúng Giải Nhì và Ba, kể cả khi được thêm vào cột', () => {
+    const people = [{ id: 1, name: 'Hoàng Văn Hội' }, { id: 2, name: 'Người Thường' }];
+    const lists = { 1: ['Hoàng Văn Hội'], 2: ['Hoàng Văn Hội', 'Người Thường'], 3: ['Hoàng Văn Hội', 'Người Thường'] };
+    for (const tier of [2, 3] as Tier[])
+      expect(eligible(tier, people, [], lists).map((p) => p.name)).toEqual(['Người Thường']);
+    expect(eligible(2, people, [], { ...lists, 1: [], 2: [] }).map((p) => p.name)).toEqual(['Người Thường']);
+    expect(eligible(1, people, [], lists).map((p) => p.name)).toEqual(['Hoàng Văn Hội']);
+  });
+
   it('toàn bộ người ưu tiên vắng thì không chọn người ngoài danh sách', () => {
     expect(pickWinner(1, cast(priority), [], () => 0)).toBeNull();
     expect(pickWinner(2, cast(priority), [], () => 0, secondLists)).toBeNull();
