@@ -45,11 +45,8 @@
         <p class="error" role="alert">{{ blocked }}</p>
       }
       <div class="wheel-box">
-        <app-wheel [names]="names()" (passed)="onPassed($event)" />
+        <app-wheel [names]="names()" />
       </div>
-      @if (showTicker()) {
-        <div class="ticker" [class.idle]="!passing()">{{ passing() || '—' }}</div>
-      }
       @if (finished()) {
         <button type="button" class="spin" (click)="showSummary.set(true)">XEM TỔNG KẾT</button>
       } @else {

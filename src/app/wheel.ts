@@ -1,5 +1,5 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
-import { indexAtPointer, spinProgress, stopRotation } from './domain/draw';
+import { Component, ElementRef, effect, input, viewChild } from '@angular/core';
+import { spinProgress, stopRotation } from './domain/draw';
 
 /** Hệ toạ độ vẽ 1000 x 1000; ảnh thật gấp PIXELS lần để nét trên màn LED/4K. */
 const SIZE = 1000;
@@ -24,8 +24,6 @@ const MAX_LABELS = 150;
 })
 export class Wheel {
   readonly names = input.required<string[]>();
-  /** Phát tên đang nằm dưới kim mỗi khi đổi ô. */
-  readonly passed = output<string>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly face = document.createElement('canvas');
@@ -52,7 +50,6 @@ export class Wheel {
     const names = this.names();
     const from = this.rotation;
     const to = stopRotation(from, index, names.length, TURNS, (Math.random() - 0.5) * 0.7);
-    let last = indexAtPointer(from, names.length);
     let start: number | undefined;
     return new Promise((resolve) => {
       const frame = (time: number) => {
@@ -60,11 +57,6 @@ export class Wheel {
         const progress = Math.min(1, (time - start) / duration);
         this.rotation = from + (to - from) * spinProgress(progress);
         this.render();
-        const current = indexAtPointer(this.rotation, names.length);
-        if (current !== last) {
-          last = current;
-          this.passed.emit(names[current]);
-        }
         if (progress < 1) requestAnimationFrame(frame);
         else resolve();
       };
