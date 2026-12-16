@@ -10,10 +10,10 @@ const result = (tier: Tier, personId: number, status: DrawResult['status'] = 'co
 });
 
 describe('draw', () => {
-  it('quay theo thứ tự Nhất, Nhì, Ba rồi kết thúc', () => {
-    expect(currentTier(prizes, [])).toBe(1);
-    expect(currentTier(prizes, [result(1, 1)])).toBe(2);
-    expect(currentTier(prizes, [result(1, 1), result(2, 2)])).toBe(3);
+  it('quay theo thứ tự Ba, Nhì, Nhất rồi kết thúc', () => {
+    expect(currentTier(prizes, [])).toBe(3);
+    expect(currentTier(prizes, [result(3, 3)])).toBe(2);
+    expect(currentTier(prizes, [result(3, 3), result(2, 2)])).toBe(1);
     expect(currentTier(prizes, [result(1, 1), result(2, 2), result(3, 3)])).toBeNull();
   });
 

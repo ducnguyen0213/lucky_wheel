@@ -1,6 +1,6 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import confetti from 'canvas-confetti';
-import { TIER_NAMES, TIER_ORDER, Tier } from './domain/draw';
+import { TIER_NAMES, Tier } from './domain/draw';
 import { DrawStore } from './draw.store';
 import { Sound } from './sound';
 import { Summary } from './summary';
@@ -19,8 +19,8 @@ const TICKER_FROM = 60;
 })
 export class App {
   protected readonly store = inject(DrawStore);
+  protected readonly tiers = this.store.tierOrder;
   protected readonly sound = inject(Sound);
-  protected readonly tiers = TIER_ORDER;
   protected readonly tierNames = TIER_NAMES;
 
   protected readonly spinning = signal(false);

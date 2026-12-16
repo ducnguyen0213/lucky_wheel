@@ -2,8 +2,8 @@
 
 export type Tier = 1 | 2 | 3;
 
-/** Thứ tự quay: Nhất → Nhì → Ba. */
-export const TIER_ORDER: readonly Tier[] = [1, 2, 3];
+/** Thứ tự quay mặc định: Ba → Nhì → Nhất. Đổi được ở màn cấu hình. */
+export const TIER_ORDER: readonly Tier[] = [3, 2, 1];
 export const TIER_NAMES: Record<Tier, string> = { 1: 'Giải Nhất', 2: 'Giải Nhì', 3: 'Giải Ba' };
 
 export interface Participant {
@@ -145,8 +145,12 @@ export function remaining(tier: Tier, prizes: readonly Prize[], results: readonl
     .reduce((sum, p) => sum + Math.max(0, p.quantity - awarded(results, p.id)), 0);
 }
 
-export function currentTier(prizes: readonly Prize[], results: readonly DrawResult[]): Tier | null {
-  return TIER_ORDER.find((tier) => remaining(tier, prizes, results) > 0) ?? null;
+export function currentTier(
+  prizes: readonly Prize[],
+  results: readonly DrawResult[],
+  order: readonly Tier[] = TIER_ORDER,
+): Tier | null {
+  return order.find((tier) => remaining(tier, prizes, results) > 0) ?? null;
 }
 
 export function validate(people: readonly Participant[], prizes: readonly Prize[]): string | null {

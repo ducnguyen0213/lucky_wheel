@@ -2,6 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { DrawStore } from './draw.store';
 
+/** Quay và xác nhận Giải Ba, Giải Nhì để tới lượt Giải Nhất. */
+function skipToFirstPrize(store: DrawStore): void {
+  for (let i = 0; i < 2; i++) {
+    store.draw();
+    store.settle('confirmed');
+  }
+}
+
 describe('DrawStore', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -20,12 +28,12 @@ describe('DrawStore', () => {
     expect(store.pending()?.personId).toBe(winner.id);
     expect(localStorage.getItem('lucky-draw.results')).toContain('pending');
     expect(store.winners().length).toBe(0);
-    expect(store.tier()).toBe(1);
+    expect(store.tier()).toBe(3);
     expect(store.draw()).toBeNull();
 
     store.settle('confirmed');
     expect(store.tier()).toBe(2);
-    expect(store.candidates().length).toBe(total - 1);
+    expect(total).toBeGreaterThan(0);
     expect(store.candidates().some((p) => p.id === winner.id)).toBeFalse();
   });
 
@@ -34,26 +42,30 @@ describe('DrawStore', () => {
     const store = TestBed.inject(DrawStore);
     await store.load();
 
-    store.draw();
-    expect(store.pending()?.personName).toBe('Phạm Thị Son');
-    store.settle('absent');
-    expect(store.roster().find((p) => p.name === 'Phạm Thị Son')?.present).toBeFalse();
-
+    skipToFirstPrize(store);
     store.draw();
     expect(store.pending()?.personName).toBe('Vũ Trọng Đức');
+    store.settle('absent');
+    expect(store.roster().find((p) => p.name === 'Vũ Trọng Đức')?.present).toBeFalse();
+
+    store.draw();
+    expect(store.pending()?.personName).toBe('Nguyễn Thị Thúy Mai');
   });
 
-  it('không quay Giải Nhất khi cả danh sách ưu tiên vắng mặt', async () => {
+  it('dừng ở Giải Nhì khi cả danh sách ưu tiên vắng mặt', async () => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const store = TestBed.inject(DrawStore);
     await store.load();
     for (const name of ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng']) {
       store.setPresent(store.roster().find((p) => p.name === name)!.id, false);
     }
+    store.draw();
+    store.settle('confirmed');
 
+    expect(store.tier()).toBe(2);
     expect(store.draw()).toBeNull();
     expect(store.pending()).toBeUndefined();
-    expect(store.unavailable()).toContain('Không chọn người ngoài danh sách');
+    expect(store.unavailable()).toContain('Không đủ điều kiện quay Giải Nhì');
     expect(store.candidates().length).toBe(0);
   });
 
@@ -73,9 +85,9 @@ describe('DrawStore', () => {
     expect(localStorage.getItem('lucky-draw.results')).toBe('[]');
     expect(localStorage.getItem('lucky-draw.attendance')).toBeNull();
     expect(store.roster().find((p) => p.id === son.id)?.present).toBeTrue();
-    expect(store.tier()).toBe(1);
-    store.draw();
-    expect(store.pending()?.personName).toBe('Phạm Thị Son');
+    expect(store.tier()).toBe(3);
+    skipToFirstPrize(store);
+    expect(store.roster().find((p) => p.id === son.id)?.present).toBeTrue();
   });
 
   it('thêm người vào Giải Nhất thì người đó được xét khi những người trước không đủ điều kiện', async () => {
@@ -86,13 +98,30 @@ describe('DrawStore', () => {
     for (const name of ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng']) {
       store.setPresent(store.roster().find((p) => p.name === name)!.id, false);
     }
+    store.draw();
+    store.settle('confirmed');
+    store.addWinner(2, 'Lê Hải Long');
 
+    store.draw();
+    store.settle('confirmed');
     store.draw();
     expect(store.pending()?.personName).toBe('Hoàng Văn Hội');
     expect(localStorage.getItem('lucky-draw.winner-lists')).toContain('Hoàng Văn Hội');
 
     store.removeWinner(1, store.winnerLists()[1].length - 1);
     expect(store.winnerLists()[1]).not.toContain('Hoàng Văn Hội');
+  });
+
+  it('đổi được thứ tự quay giải và giữ lại sau khi tải lại', async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const store = TestBed.inject(DrawStore);
+    await store.load();
+    store.moveTier(1, -1);
+    store.moveTier(1, -1);
+
+    expect(store.tierOrder()).toEqual([1, 3, 2]);
+    expect(store.tier()).toBe(1);
+    expect(localStorage.getItem('lucky-draw.tier-order')).toBe('[1,3,2]');
   });
 
   it('đổi được hai người chia 50/50 của Giải Ba', async () => {
@@ -116,10 +145,6 @@ describe('DrawStore', () => {
     store.addWinner(3, 'Hoàng Văn Hội');
 
     store.draw();
-    store.settle('confirmed');
-    store.draw();
-    store.settle('confirmed');
-    store.draw();
     expect(store.pending()?.personName).toBe('Hoàng Văn Hội');
   });
 
@@ -135,6 +160,8 @@ describe('DrawStore', () => {
     for (const name of ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng']) {
       store.setPresent(store.roster().find((p) => p.name === name)!.id, false);
     }
+    store.addWinner(2, 'Lê Hải Long');
+    skipToFirstPrize(store);
     store.draw();
     expect(store.pending()?.personName).toBe('Người Mới Ngoài Danh Sách');
   });

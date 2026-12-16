@@ -14,7 +14,7 @@
   </header>
 
   <div class="tiers" [hidden]="showSummary()">
-    @for (tier of tiers; track tier) {
+    @for (tier of tiers(); track tier) {
       <span [class.on]="store.tier() === tier">{{ tierNames[tier] }}</span>
     }
   </div>
@@ -62,7 +62,7 @@
     <aside class="side card winners" [class.many]="store.winners().length > 5">
       <h2>🏆 Đã trúng thưởng</h2>
       <ul #winnerList>
-        @for (tier of tiers; track tier) {
+        @for (tier of tiers(); track tier) {
           <li [class.on]="store.tier() === tier">
             <span>{{ tierNames[tier] }}</span>
             @for (winner of winnersByTier()[tier]; track winner.personId) {

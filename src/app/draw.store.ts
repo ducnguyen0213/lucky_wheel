@@ -1,13 +1,14 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
   DrawResult, Participant, Prize, ResultStatus, Tier, WinnerLists, currentTier, eligible, nextPrize, normalizeName,
-  pickWinner, unavailableMessage, validate, PRIORITY_NAMES, THIRD_PRIZE_NAMES, THIRD_PRIORITY_NAMES,
+  pickWinner, unavailableMessage, validate, PRIORITY_NAMES, THIRD_PRIZE_NAMES, THIRD_PRIORITY_NAMES, TIER_ORDER,
 } from './domain/draw';
 
 const STORAGE_KEY = 'lucky-draw.results';
 const ATTENDANCE_KEY = 'lucky-draw.attendance';
 const LISTS_KEY = 'lucky-draw.winner-lists';
 const EXTRA_KEY = 'lucky-draw.extra-people';
+const ORDER_KEY = 'lucky-draw.tier-order';
 /** Mốc của bản cấu hình trên server đã áp vào máy này. */
 const SYNCED_KEY = 'lucky-draw.synced-at';
 const CONFIG_URL = '/api/config';
@@ -17,6 +18,7 @@ interface SharedConfig {
   lists: WinnerLists;
   extras: Participant[];
   attendance: Record<number, boolean>;
+  order?: Tier[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -30,6 +32,8 @@ export class DrawStore {
   readonly attendance = signal<Record<number, boolean>>(this.readAttendance());
   /** Người được xét từng hạng. Thiếu cấu hình thì dùng danh sách mặc định. */
   readonly winnerLists = signal<WinnerLists>(this.readWinnerLists());
+  /** Thứ tự quay các hạng giải. */
+  readonly tierOrder = signal<readonly Tier[]>(this.readOrder());
   /** Người được thêm ngoài file danh sách gốc. */
   private readonly extraPeople = signal<Participant[]>(this.readExtras());
 
@@ -55,7 +59,7 @@ export class DrawStore {
     if (!tier || !this.prize()) return null;
     return this.candidates().length ? null : unavailableMessage(tier);
   });
-  readonly tier = computed(() => this.pending()?.tier ?? currentTier(this.prizes(), this.settled()));
+  readonly tier = computed(() => this.pending()?.tier ?? currentTier(this.prizes(), this.settled(), this.tierOrder()));
   readonly prize = computed(() => {
     const pending = this.pending();
     if (pending) return this.prizes().find((p) => p.id === pending.prizeId);
@@ -87,7 +91,7 @@ export class DrawStore {
     const response = await fetch(CONFIG_URL, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lists: this.winnerLists(), extras: this.extraPeople(), attendance: this.attendance() }),
+      body: JSON.stringify({ lists: this.winnerLists(), extras: this.extraPeople(), attendance: this.attendance(), order: this.tierOrder() }),
     });
     const body = (await response.json().catch(() => null)) as { updatedAt?: string; error?: string } | null;
     if (!response.ok || !body?.updatedAt) throw new Error(body?.error ?? `Không lưu được lên server (mã ${response.status})`);
@@ -107,7 +111,9 @@ export class DrawStore {
       localStorage.setItem(LISTS_KEY, JSON.stringify(config.lists));
       localStorage.setItem(EXTRA_KEY, JSON.stringify(config.extras));
       localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(config.attendance));
+      localStorage.setItem(ORDER_KEY, JSON.stringify(config.order ?? TIER_ORDER));
       localStorage.setItem(SYNCED_KEY, config.updatedAt);
+      this.tierOrder.set(this.readOrder());
       this.winnerLists.set(this.readWinnerLists());
       this.extraPeople.set(this.readExtras());
       this.attendance.set(this.readAttendance());
@@ -186,6 +192,17 @@ export class DrawStore {
     if (index < 0 || target < 0 || index >= current.length || target >= current.length) return;
     [current[index], current[target]] = [current[target], current[index]];
     this.saveLists({ ...this.winnerLists(), [tier]: current });
+  }
+
+  /** Đưa một hạng giải lên quay sớm hơn (-1) hoặc muộn hơn (1). */
+  moveTier(tier: Tier, direction: -1 | 1): void {
+    const order = [...this.tierOrder()];
+    const index = order.indexOf(tier);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= order.length) return;
+    [order[index], order[target]] = [order[target], order[index]];
+    localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    this.tierOrder.set(order);
   }
 
   setPresent(id: number, present: boolean): void {
@@ -293,6 +310,16 @@ export class DrawStore {
       };
     } catch {
       return fallback();
+    }
+  }
+
+  private readOrder(): readonly Tier[] {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ORDER_KEY) ?? 'null') as unknown;
+      const valid = Array.isArray(raw) && raw.length === TIER_ORDER.length && TIER_ORDER.every((tier) => raw.includes(tier));
+      return valid ? (raw as Tier[]) : TIER_ORDER;
+    } catch {
+      return TIER_ORDER;
     }
   }
 

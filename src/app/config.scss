@@ -4,6 +4,9 @@
 .config-top h1 { font-size: max(22px, 2vw); }
 .config-top .btn { text-decoration: none; }
 .top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; }
+.order { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.order h2 { font-size: max(16px, 1.2vw); }
+.order ol { flex-direction: row; flex-wrap: wrap; }
 .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; align-items: start; }
 .column-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
 .column h2 { font-size: max(20px, 1.6vw); }

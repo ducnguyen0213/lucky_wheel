@@ -24,7 +24,7 @@ Sửa xong thì tải lại trang.
 
 ## Cách hoạt động
 
-- Thứ tự quay: Giải Nhất → Giải Nhì → Giải Ba.
+- Thứ tự quay mặc định: Giải Ba → Giải Nhì → Giải Nhất; đổi được ở màn `/config`.
 - Người trúng được chọn bằng `crypto.getRandomValues` và lưu trước khi vòng quay chạy.
 - "Vắng mặt, quay lại": không trừ quà, người đó không được quay tiếp.
 - Kết quả lưu trong trình duyệt (localStorage), nên tổng duyệt và quay thật trên cùng trình duyệt sẽ dùng chung kết quả.

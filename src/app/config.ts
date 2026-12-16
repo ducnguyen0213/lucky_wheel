@@ -11,7 +11,8 @@ import { DrawStore } from './draw.store';
 })
 export class Config {
   protected readonly store = inject(DrawStore);
-  protected readonly tiers: Tier[] = [1, 2, 3];
+  /** Các cột cấu hình xếp theo thứ tự quay. */
+  protected readonly tiers = this.store.tierOrder;
   protected readonly tierNames = TIER_NAMES;
   protected readonly query = signal<Record<Tier, string>>({ 1: '', 2: '', 3: '' });
   protected readonly openTier = signal<Tier | null>(null);
