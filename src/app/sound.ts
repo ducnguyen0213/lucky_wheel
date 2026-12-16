@@ -1,27 +1,32 @@
 import { Injectable, signal } from '@angular/core';
 
-/** Khoảng cách tối thiểu giữa hai tiếng tích (ms), để nghe rõ từng tiếng thay vì rè liên tục. */
-const TICK_GAP = 100;
-
-/** Âm thanh tổng hợp bằng Web Audio, không cần file. */
+/** Nhạc lúc quay lấy từ file; tiếng chúc mừng cuối chương trình tổng hợp bằng Web Audio. */
 @Injectable({ providedIn: 'root' })
 export class Sound {
   readonly muted = signal(localStorage.getItem('lucky-draw.muted') === '1');
   private context?: AudioContext;
-  /** Thời điểm phát tiếng tích gần nhất, có thể đã hẹn trước trong tương lai gần. */
-  private lastTick = 0;
+  private readonly spinTrack = new Audio('1216.mp4');
+
+  constructor() {
+    this.spinTrack.preload = 'auto';
+    this.spinTrack.muted = this.muted();
+  }
 
   toggle(): void {
     this.muted.update((m) => !m);
     localStorage.setItem('lucky-draw.muted', this.muted() ? '1' : '0');
+    this.spinTrack.muted = this.muted();
   }
 
-  tick(): void {
-    // Lúc quay nhanh thì bỏ bớt tiếng và giữ nhịp đều; khi chậm lại, mỗi ô kêu đúng một tiếng.
-    const now = performance.now();
-    if (this.lastTick > now) return;
-    this.lastTick = Math.max(now, this.lastTick + TICK_GAP);
-    this.beep(700, (this.lastTick - now) / 1000, 0.05, 'triangle', 0.15);
+  /** Phát từ đầu; khi tắt tiếng vẫn chạy để bật lại giữa chừng là đúng đoạn. */
+  playSpin(): void {
+    this.spinTrack.currentTime = 0;
+    // Trình duyệt chặn hoặc không tải được file thì vẫn quay bình thường.
+    void this.spinTrack.play().catch(() => {});
+  }
+
+  stopSpin(): void {
+    this.spinTrack.pause();
   }
 
   fanfare(): void {

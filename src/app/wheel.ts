@@ -5,7 +5,7 @@ import { indexAtPointer, spinProgress, stopRotation } from './domain/draw';
 const SIZE = 1000;
 const PIXELS = 2;
 /** Số vòng mỗi lượt quay; nhiều hơn thì các ô màu lướt quá nhanh, gây lóa mắt. */
-const TURNS = 5;
+const TURNS = 10;
 const CENTER = SIZE / 2;
 const RADIUS = 470;
 /** Màu lấy từ banner sự kiện: [nền ô, màu chữ]. */

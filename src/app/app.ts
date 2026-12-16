@@ -6,7 +6,8 @@ import { Sound } from './sound';
 import { Summary } from './summary';
 import { Wheel } from './wheel';
 
-const SPIN_MS = 9000;
+/** Khớp với 1216.mp4: vòng dừng ngay trước khi file nhạc (18,8 giây) kết thúc. */
+const SPIN_MS = 18400;
 /** Từ số người này, tên trên vòng nhỏ dần nên hiện thêm tên lớn bên dưới. */
 const TICKER_FROM = 60;
 
@@ -63,8 +64,8 @@ export class App {
     try {
       const index = this.store.draw();
       if (index === null) return;
+      this.sound.playSpin();
       await this.wheel().spinTo(index, SPIN_MS);
-      this.sound.fanfare();
       this.celebrate();
     } finally {
       this.spinning.set(false);
@@ -74,7 +75,6 @@ export class App {
 
   protected onPassed(name: string): void {
     this.passing.set(name);
-    this.sound.tick();
   }
 
   protected confirm(): void {
@@ -86,6 +86,7 @@ export class App {
   }
 
   protected reset(): void {
+    this.sound.stopSpin();
     this.store.reset();
     this.confirmingReset.set(false);
     this.showSummary.set(false);
