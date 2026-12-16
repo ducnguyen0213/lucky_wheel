@@ -4,7 +4,13 @@
       <p>Sự kiện</p>
       <h1>Cấu hình giải thưởng</h1>
     </div>
-    <a class="btn" routerLink="/">Về màn quay</a>
+    <div class="top-actions">
+      <span role="status">{{ saveMessage() }}</span>
+      <button type="button" class="btn gold" (click)="publish()" [disabled]="!store.ready() || saving()">
+        {{ saving() ? 'Đang lưu…' : 'Lưu lên server' }}
+      </button>
+      <a class="btn" routerLink="/">Về màn quay</a>
+    </div>
   </header>
 
   @if (store.error(); as error) {
@@ -18,15 +24,21 @@
           <img class="prize-img" [src]="item.image" [alt]="item.name" />
           <p class="product">{{ item.name }}</p>
         }
-        <h2>{{ tierNames[tier] }}</h2>
+        <div class="column-title">
+          <h2>{{ tierNames[tier] }}</h2>
+          <button type="button" class="btn" (click)="resetting.set(tier)" [disabled]="!store.ready()">Reset</button>
+        </div>
         @if (tier === 3) {
-          <p class="hint">{{ thirdHint() }}</p>
           <p class="group">Hai người 50/50</p>
           <ol class="unordered">
             @for (name of priorityNames(); track name) {
               <li>
                 <span>{{ name }}</span>
                 <span class="ops">
+                  <label class="away">
+                    <input type="checkbox" [checked]="isAbsent(name)" [attr.aria-label]="'Vắng mặt ' + name" (change)="setAbsent(name, $event)" />
+                    Vắng
+                  </label>
                   <button type="button" (click)="store.removeThirdPriority($index)">Bỏ</button>
                 </span>
               </li>
@@ -67,6 +79,10 @@
               <li>
                 <span>{{ name }}</span>
                 <span class="ops">
+                  <label class="away">
+                    <input type="checkbox" [checked]="isAbsent(name)" [attr.aria-label]="'Vắng mặt ' + name" (change)="setAbsent(name, $event)" />
+                    Vắng
+                  </label>
                   <button type="button" (click)="store.removeWinner(3, restIndex(name))">Bỏ</button>
                 </span>
               </li>
@@ -81,6 +97,10 @@
               <li>
                 <span>{{ name }}</span>
                 <span class="ops">
+                  <label class="away">
+                    <input type="checkbox" [checked]="isAbsent(name)" [attr.aria-label]="'Vắng mặt ' + name" (change)="setAbsent(name, $event)" />
+                    Vắng
+                  </label>
                   <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
                   <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
                   <button type="button" (click)="store.removeWinner(tier, $index)">Bỏ</button>
@@ -120,3 +140,16 @@
     }
   </div>
 </main>
+
+@if (resetting(); as tier) {
+  <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="card dialog">
+      <h2 id="reset-title">Reset {{ tierNames[tier] }}?</h2>
+      <p>Danh sách người của {{ tierNames[tier] }} sẽ trở về như ban đầu.</p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="resetting.set(null)">Huỷ</button>
+        <button type="button" class="btn gold" (click)="reset(tier)">Reset {{ tierNames[tier] }}</button>
+      </div>
+    </div>
+  </div>
+}

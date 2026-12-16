@@ -28,7 +28,7 @@ export class App {
   protected readonly confirmingReset = signal(false);
   protected readonly showSummary = signal(false);
 
-  /** Vòng quay luôn hiện đủ mọi người; người trúng vẫn được chọn theo hạng giải. */
+  /** Vòng quay luôn hiện đủ mọi người, kể cả người đã đánh dấu vắng ở màn cấu hình. */
   protected readonly names = computed(() => this.store.roster().map((p) => p.name));
   protected readonly showTicker = computed(() => this.names().length >= TICKER_FROM);
   protected readonly winnersByTier = computed(() => {

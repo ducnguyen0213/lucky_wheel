@@ -3,8 +3,10 @@
 .config-top p { color: var(--gold); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .config-top h1 { font-size: max(22px, 2vw); }
 .config-top .btn { text-decoration: none; }
+.top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; }
 .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; align-items: start; }
-.column h2 { font-size: max(20px, 1.6vw); margin-top: 4px; }
+.column-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
+.column h2 { font-size: max(20px, 1.6vw); }
 .product { color: var(--muted); margin-top: 4px; }
 .hint { color: var(--muted); font-size: 14px; margin: 8px 0 12px; }
 .group { margin: 16px 0 8px; color: var(--gold); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -17,7 +19,9 @@ ol li span:first-of-type { flex: 1; min-width: 0; font-weight: 700; }
 ol li.empty { color: var(--muted); }
 ol li.empty::before { content: none; }
 ol.unordered li::before { content: none; width: 0; height: 0; }
-.ops { display: flex; gap: 6px; }
+.ops { display: flex; align-items: center; gap: 6px; }
+.away { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.away input { width: 16px; height: 16px; accent-color: var(--orange); }
 .ops button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 13px; }
 form { display: flex; gap: 8px; margin-top: 14px; align-items: flex-start; }
 .search { position: relative; flex: 1; min-width: 0; }

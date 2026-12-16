@@ -8,6 +8,16 @@ const STORAGE_KEY = 'lucky-draw.results';
 const ATTENDANCE_KEY = 'lucky-draw.attendance';
 const LISTS_KEY = 'lucky-draw.winner-lists';
 const EXTRA_KEY = 'lucky-draw.extra-people';
+/** Mốc của bản cấu hình trên server đã áp vào máy này. */
+const SYNCED_KEY = 'lucky-draw.synced-at';
+const CONFIG_URL = '/api/config';
+
+interface SharedConfig {
+  updatedAt: string;
+  lists: WinnerLists;
+  extras: Participant[];
+  attendance: Record<number, boolean>;
+}
 
 @Injectable({ providedIn: 'root' })
 export class DrawStore {
@@ -55,6 +65,7 @@ export class DrawStore {
 
   async load(): Promise<void> {
     try {
+      await this.pull();
       const [people, prizes] = await Promise.all([
         this.fetchJson<Participant[]>('data/participants.json'),
         this.fetchJson<Prize[]>('data/prizes.json'),
@@ -68,6 +79,40 @@ export class DrawStore {
       this.ready.set(true);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Đẩy cấu hình của máy này lên server để máy khác nhận. */
+  async publish(): Promise<void> {
+    const response = await fetch(CONFIG_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lists: this.winnerLists(), extras: this.extraPeople(), attendance: this.attendance() }),
+    });
+    const body = (await response.json().catch(() => null)) as { updatedAt?: string; error?: string } | null;
+    if (!response.ok || !body?.updatedAt) throw new Error(body?.error ?? `Không lưu được lên server (mã ${response.status})`);
+    localStorage.setItem(SYNCED_KEY, body.updatedAt);
+  }
+
+  /**
+   * Lấy cấu hình trên server. Chỉ áp khi server có bản mới, để thay đổi tại máy không bị ghi đè mỗi lần tải lại.
+   * Không kết nối được thì dùng cấu hình đang có trên máy.
+   */
+  private async pull(): Promise<void> {
+    try {
+      const response = await fetch(CONFIG_URL, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      if (!response.ok) return;
+      const config = (await response.json()) as SharedConfig | null;
+      if (!config?.updatedAt || config.updatedAt === localStorage.getItem(SYNCED_KEY)) return;
+      localStorage.setItem(LISTS_KEY, JSON.stringify(config.lists));
+      localStorage.setItem(EXTRA_KEY, JSON.stringify(config.extras));
+      localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(config.attendance));
+      localStorage.setItem(SYNCED_KEY, config.updatedAt);
+      this.winnerLists.set(this.readWinnerLists());
+      this.extraPeople.set(this.readExtras());
+      this.attendance.set(this.readAttendance());
+    } catch {
+      // Mất mạng hoặc chạy ở máy dev không có /api.
     }
   }
 
@@ -156,6 +201,17 @@ export class DrawStore {
     this.save([]);
   }
 
+  /** Đưa danh sách người của một giải về ban đầu; không đụng tới kết quả quay và trạng thái có mặt. */
+  resetTier(tier: Tier): void {
+    const defaults = this.defaultLists();
+    const lists: WinnerLists = { ...this.winnerLists(), [tier]: defaults[tier] };
+    if (tier === 3) lists.priority = defaults.priority;
+    this.saveLists(lists);
+    // Tên mặc định đã bị bỏ trước đó có thể không còn trên vòng quay.
+    defaults[tier].forEach((name) => this.ensurePerson(name));
+    this.retainExtras();
+  }
+
   private save(results: DrawResult[]): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
     this.results.set(results);
@@ -215,10 +271,12 @@ export class DrawStore {
     this.winnerLists.set(lists);
   }
 
+  private defaultLists(): WinnerLists {
+    return { 1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES], 3: [...THIRD_PRIZE_NAMES], priority: [...THIRD_PRIORITY_NAMES] };
+  }
+
   private readWinnerLists(): WinnerLists {
-    const fallback = (): WinnerLists => ({
-      1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES], 3: [...THIRD_PRIZE_NAMES], priority: [...THIRD_PRIORITY_NAMES],
-    });
+    const fallback = () => this.defaultLists();
     try {
       const raw = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null') as unknown;
       if (!raw || typeof raw !== 'object') return fallback();

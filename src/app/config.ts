@@ -17,9 +17,34 @@ export class Config {
   protected readonly openTier = signal<Tier | null>(null);
   protected readonly priorityQuery = signal('');
   protected readonly priorityOpen = signal(false);
+  /** Giải đang chờ xác nhận reset. */
+  protected readonly resetting = signal<Tier | null>(null);
+
+  protected readonly saving = signal(false);
+  protected readonly saveMessage = signal('');
 
   constructor() {
     void this.store.load();
+  }
+
+  protected async publish(): Promise<void> {
+    this.saving.set(true);
+    this.saveMessage.set('');
+    try {
+      await this.store.publish();
+      this.saveMessage.set('Đã lưu. Máy quay tải lại trang là nhận cấu hình mới.');
+    } catch (e) {
+      this.saveMessage.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected reset(tier: Tier): void {
+    this.store.resetTier(tier);
+    this.query.update((current) => ({ ...current, [tier]: '' }));
+    if (tier === 3) this.priorityQuery.set('');
+    this.resetting.set(null);
   }
 
   protected prize(tier: Tier) {
@@ -72,6 +97,17 @@ export class Config {
     this.choose(tier, text);
   }
 
+  protected isAbsent(name: string): boolean {
+    return this.store.roster().find((person) => normalizeName(person.name) === normalizeName(name))?.present === false;
+  }
+
+  /** Tick ở màn cấu hình: người vắng không được xét, nhưng vẫn hiện trên vòng quay. */
+  protected setAbsent(name: string, event: Event): void {
+    const person = this.store.roster().find((item) => normalizeName(item.name) === normalizeName(name));
+    if (!person) return;
+    this.store.setPresent(person.id, !(event.target as HTMLInputElement).checked);
+  }
+
   protected closeSoon(): void {
     setTimeout(() => this.openTier.set(null), 150);
   }
@@ -87,13 +123,6 @@ export class Config {
 
   protected restIndex(name: string): number {
     return this.store.winnerLists()[3].findIndex((item) => normalizeName(item) === normalizeName(name));
-  }
-
-  protected thirdHint(): string {
-    const [first, second] = this.priorityNames();
-    if (first && second) return `${first} và ${second} mỗi người 50% nếu cả hai đủ điều kiện. Nếu không, quay đều những người còn lại trong danh sách.`;
-    if (first) return `${first} được chọn nếu đủ điều kiện. Nếu không, quay đều những người còn lại trong danh sách.`;
-    return 'Quay đều những người trong danh sách.';
   }
 
   protected priorityMatches(): Participant[] {
