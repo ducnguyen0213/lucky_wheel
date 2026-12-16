@@ -17,7 +17,7 @@ Phím tắt: `Space` quay, `F` toàn màn hình, `M` bật/tắt âm thanh.
 
 Sửa xong thì tải lại trang.
 
-- Người tham gia: `public/data/participants.json`. Mỗi người có `id` riêng và `name`; thêm `"active": false` để tạm loại.
+- Người tham gia: `public/data/participants.json`. Mỗi người có `id` riêng và `name`; thêm `"active": false` để tạm loại. Có thể thêm, sửa, xoá người ngay ở màn `/config`.
 - Quà: `public/data/prizes.json` (`tier` 1 = Nhất, 2 = Nhì, 3 = Ba). Ảnh đặt trong `public/prizes/`; `cutout` (tuỳ chọn) là ảnh nền trong suốt cho màn tổng kết.
 
 Đã bắt đầu quay thì không đổi `id` của người cũ: kết quả đã lưu nhận diện người trúng theo `id`.
@@ -25,6 +25,7 @@ Sửa xong thì tải lại trang.
 ## Cách hoạt động
 
 - Thứ tự quay mặc định: Giải Ba → Giải Nhì → Giải Nhất; đổi được ở màn `/config`.
+- Giải Nhất xét theo thứ tự danh sách; Giải Nhì quay ngẫu nhiên trong danh sách của giải (để trống thì quay cả danh sách, trừ người ở Giải Nhất và hai người 50/50 của Giải Ba); Giải Ba chia 50/50 cho hai người được xét trước.
 - Người trúng được chọn bằng `crypto.getRandomValues` và lưu trước khi vòng quay chạy.
 - "Vắng mặt, quay lại": không trừ quà, người đó không được quay tiếp.
 - Kết quả lưu trong trình duyệt (localStorage), nên tổng duyệt và quay thật trên cùng trình duyệt sẽ dùng chung kết quả.

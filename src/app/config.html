@@ -106,7 +106,9 @@
             }
           </ol>
         } @else {
-          <p class="hint">Xét từ trên xuống. Người đứng trước được chọn nếu có mặt.</p>
+          <p class="hint">
+            {{ tier === 1 ? 'Xét từ trên xuống. Người đứng trước được chọn nếu có mặt.' : 'Quay ngẫu nhiên, xác suất bằng nhau. Để trống thì quay cả danh sách, trừ người ở Giải Nhất và hai người 50/50 của Giải Ba.' }}
+          </p>
           <ol>
             @for (name of store.winnerLists()[tier]; track $index) {
               <li>
@@ -116,13 +118,15 @@
                     <input type="checkbox" [checked]="isAbsent(name)" [attr.aria-label]="'Vắng mặt ' + name" (change)="setAbsent(name, $event)" />
                     Vắng
                   </label>
-                  <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
-                  <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
+                  @if (tier === 1) {
+                    <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
+                    <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
+                  }
                   <button type="button" (click)="store.removeWinner(tier, $index)">Bỏ</button>
                 </span>
               </li>
             } @empty {
-              <li class="empty">Chưa có người.</li>
+              <li class="empty">{{ tier === 2 ? 'Đang quay cả danh sách.' : 'Chưa có người.' }}</li>
             }
           </ol>
         }
@@ -154,6 +158,8 @@
       </section>
     }
   </div>
+
+  <app-roster />
 </main>
 
 @if (resetting(); as tier) {

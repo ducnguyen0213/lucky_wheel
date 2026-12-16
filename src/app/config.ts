@@ -2,10 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Participant, TIER_NAMES, Tier, normalizeName } from './domain/draw';
 import { DrawStore } from './draw.store';
+import { Roster } from './roster';
 
 @Component({
   selector: 'app-config',
-  imports: [RouterLink],
+  imports: [RouterLink, Roster],
   templateUrl: './config.html',
   styleUrl: './config.scss',
 })

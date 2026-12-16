@@ -28,10 +28,10 @@ export default async function handler(req, res) {
       return res.status(200).json(saved ? JSON.parse(saved) : null);
     }
     if (req.method === 'PUT') {
-      const { lists, extras, attendance, order } = req.body ?? {};
-      const valid = isObject(lists) && [1, 2, 3].every((tier) => Array.isArray(lists[tier])) && Array.isArray(extras) && isObject(attendance) && Array.isArray(order);
+      const { lists, people, attendance, order } = req.body ?? {};
+      const valid = isObject(lists) && [1, 2, 3].every((tier) => Array.isArray(lists[tier])) && (people === null || Array.isArray(people)) && isObject(attendance) && Array.isArray(order);
       if (!valid) return res.status(400).json({ error: 'Cấu hình sai định dạng' });
-      const config = { updatedAt: new Date().toISOString(), lists, extras, attendance, order };
+      const config = { updatedAt: new Date().toISOString(), lists, people, attendance, order };
       const text = JSON.stringify(config);
       if (Buffer.byteLength(text) > MAX_BYTES) return res.status(413).json({ error: 'Cấu hình quá lớn' });
       await redis(['SET', KEY, text]);

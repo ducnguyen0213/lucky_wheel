@@ -4,6 +4,9 @@ import { DrawStore } from './draw.store';
 
 /** Quay và xác nhận Giải Ba, Giải Nhì để tới lượt Giải Nhất. */
 function skipToFirstPrize(store: DrawStore): void {
+  // Giải Nhì quay ngẫu nhiên, nên cho một người ngoài danh sách Giải Nhất để kết quả test ổn định.
+  while (store.winnerLists()[2].length) store.removeWinner(2, 0);
+  store.addWinner(2, 'Lê Hải Long');
   for (let i = 0; i < 2; i++) {
     store.draw();
     store.settle('confirmed');
@@ -44,12 +47,12 @@ describe('DrawStore', () => {
 
     skipToFirstPrize(store);
     store.draw();
-    expect(store.pending()?.personName).toBe('Vũ Trọng Đức');
+    expect(store.pending()?.personName).toBe('Phạm Thị Son');
     store.settle('absent');
-    expect(store.roster().find((p) => p.name === 'Vũ Trọng Đức')?.present).toBeFalse();
+    expect(store.roster().find((p) => p.name === 'Phạm Thị Son')?.present).toBeFalse();
 
     store.draw();
-    expect(store.pending()?.personName).toBe('Nguyễn Thị Thúy Mai');
+    expect(store.pending()?.personName).toBe('Vũ Trọng Đức');
   });
 
   it('dừng ở Giải Nhì khi cả danh sách ưu tiên vắng mặt', async () => {
@@ -59,6 +62,7 @@ describe('DrawStore', () => {
     for (const name of ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng']) {
       store.setPresent(store.roster().find((p) => p.name === name)!.id, false);
     }
+    for (const name of ['Phạm Thị Son', 'Vũ Trọng Đức']) store.addWinner(2, name);
     store.draw();
     store.settle('confirmed');
 
@@ -110,6 +114,31 @@ describe('DrawStore', () => {
 
     store.removeWinner(1, store.winnerLists()[1].length - 1);
     expect(store.winnerLists()[1]).not.toContain('Hoàng Văn Hội');
+  });
+
+  it('thêm, sửa, xoá người trên vòng quay và giữ lại sau khi tải lại', async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const store = TestBed.inject(DrawStore);
+    await store.load();
+    const total = store.roster().length;
+
+    expect(store.addPerson('  Người   Thêm ')).toBeTrue();
+    expect(store.addPerson('người thêm')).toBeFalse();
+    const son = store.roster().find((p) => p.name === 'Phạm Thị Son')!;
+    expect(store.renamePerson(son.id, 'Lê Hải Long')).toBeFalse();
+    expect(store.renamePerson(son.id, 'Phạm Thị Sơn')).toBeTrue();
+    expect(store.winnerLists()[1][0]).toBe('Phạm Thị Sơn');
+    store.removePerson(son.id);
+    await store.load();
+
+    expect(store.roster().length).toBe(total);
+    expect(store.roster().some((p) => p.name === 'Người Thêm')).toBeTrue();
+    expect(store.roster().some((p) => p.id === son.id)).toBeFalse();
+    expect(store.winnerLists()[1]).not.toContain('Phạm Thị Sơn');
+
+    store.restorePeople();
+    expect(store.roster().length).toBe(total);
+    expect(store.roster().some((p) => p.name === 'Phạm Thị Son')).toBeTrue();
   });
 
   it('đổi được thứ tự quay giải và giữ lại sau khi tải lại', async () => {

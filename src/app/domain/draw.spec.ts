@@ -49,6 +49,7 @@ describe('draw', () => {
     'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Hoàng Trung Kiên', 'Lê Văn Hùng', 'Vũ Thị Minh Phượng',
   ];
   const outsider = 'Người Ngoài Danh Sách';
+  const secondLists = { 1: priority, 2: priority, 3: third };
 
   /** id ổn định theo tên, có một người không thuộc danh sách nào. */
   const cast = (absent: readonly string[] = []): Participant[] =>
@@ -77,13 +78,24 @@ describe('draw', () => {
 
   it('người đã trúng Giải Nhất bị loại khỏi Giải Nhì', () => {
     const results = [won(1, 'Phạm Thị Son')];
-    expect(eligible(2, cast(), results).map((p) => p.name)).toEqual(priority.slice(1));
-    expect(pickWinner(2, cast(), results, () => 3)?.person.name).toBe('Vũ Trọng Đức');
+    expect(eligible(2, cast(), results, secondLists).map((p) => p.name)).toEqual(priority.slice(1));
+    expect(pickWinner(2, cast(), results, () => 3, secondLists)?.person.name).toBe('Vũ Trọng Đức');
+  });
+
+  it('Giải Nhì chưa chọn ai thì quay cả danh sách, trừ người của Giải Nhất và hai người 50/50', () => {
+    expect(eligible(2, cast(), []).map((p) => p.name)).toEqual([outsider, ...third.filter((name) => !['Nguyễn Đình Thi', 'Hoàng Trung Kiên'].includes(name))]);
+    expect(eligible(2, cast([outsider, ...third]), [])).toEqual([]);
+  });
+
+  it('Giải Nhì quay ngẫu nhiên trong danh sách, bỏ qua người vắng', () => {
+    expect(pickWinner(2, cast(), [], () => 0, secondLists)?.person.name).toBe('Phạm Thị Son');
+    expect(pickWinner(2, cast(), [], () => 3, secondLists)?.person.name).toBe('Lê Thị Phượng');
+    expect(pickWinner(2, cast(['Phạm Thị Son']), [], () => 2, secondLists)?.person.name).toBe('Lê Thị Phượng');
   });
 
   it('toàn bộ người ưu tiên vắng thì không chọn người ngoài danh sách', () => {
     expect(pickWinner(1, cast(priority), [], () => 0)).toBeNull();
-    expect(pickWinner(2, cast(priority), [])).toBeNull();
+    expect(pickWinner(2, cast(priority), [], () => 0, secondLists)).toBeNull();
     expect(unavailableMessage(1)).toContain('Không chọn người ngoài danh sách');
     expect(unavailableMessage(2)).toBe('Không đủ điều kiện quay Giải Nhì.');
   });

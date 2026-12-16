@@ -1,0 +1,11 @@
+.title, .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.title h2 { font-size: max(18px, 1.4vw); }
+.bar { margin-top: 12px; }
+form { display: flex; gap: 8px; flex: 1; min-width: 0; }
+input { min-width: 0; background: #00124f; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; }
+form input { flex: 1; }
+.message { color: var(--gold); font-size: 14px; min-height: 20px; margin: 6px 0; }
+ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; max-height: 50vh; overflow: auto; }
+li { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0350a340; }
+li span { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+li button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 13px; }

@@ -8,7 +8,11 @@ const STORAGE_KEY = 'lucky-draw.results';
 const ATTENDANCE_KEY = 'lucky-draw.attendance';
 const LISTS_KEY = 'lucky-draw.winner-lists';
 const EXTRA_KEY = 'lucky-draw.extra-people';
+/** Danh sách trên vòng quay đã sửa ở màn cấu hình. Chưa sửa thì dùng file gốc. */
+const PEOPLE_KEY = 'lucky-draw.people';
 const ORDER_KEY = 'lucky-draw.tier-order';
+/** Đã xoá 4 tên mặc định cũ của Giải Nhì khỏi cấu hình lưu trên máy. */
+const SECOND_CLEARED_KEY = 'lucky-draw.second-cleared';
 /** Mốc của bản cấu hình trên server đã áp vào máy này. */
 const SYNCED_KEY = 'lucky-draw.synced-at';
 const CONFIG_URL = '/api/config';
@@ -16,7 +20,9 @@ const CONFIG_URL = '/api/config';
 interface SharedConfig {
   updatedAt: string;
   lists: WinnerLists;
-  extras: Participant[];
+  people?: Participant[] | null;
+  /** Bản cấu hình cũ: chỉ lưu người thêm ngoài file gốc. */
+  extras?: Participant[];
   attendance: Record<number, boolean>;
   order?: Tier[];
 }
@@ -34,8 +40,8 @@ export class DrawStore {
   readonly winnerLists = signal<WinnerLists>(this.readWinnerLists());
   /** Thứ tự quay các hạng giải. */
   readonly tierOrder = signal<readonly Tier[]>(this.readOrder());
-  /** Người được thêm ngoài file danh sách gốc. */
-  private readonly extraPeople = signal<Participant[]>(this.readExtras());
+  /** Danh sách trong file, dùng để khôi phục. */
+  private filePeople: Participant[] = [];
 
   /** Kết quả đang chờ xác nhận. */
   readonly pending = computed(() => this.results().find((r) => r.status === 'pending'));
@@ -74,7 +80,8 @@ export class DrawStore {
         this.fetchJson<Participant[]>('data/participants.json'),
         this.fetchJson<Prize[]>('data/prizes.json'),
       ]);
-      const roster = this.withExtras(people);
+      this.filePeople = people;
+      const roster = this.readPeople() ?? this.withExtras(people);
       const problem = validate(roster, prizes);
       if (problem) throw new Error(problem);
       this.people.set(roster);
@@ -91,7 +98,7 @@ export class DrawStore {
     const response = await fetch(CONFIG_URL, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lists: this.winnerLists(), extras: this.extraPeople(), attendance: this.attendance(), order: this.tierOrder() }),
+      body: JSON.stringify({ lists: this.winnerLists(), people: this.readPeople(), attendance: this.attendance(), order: this.tierOrder() }),
     });
     const body = (await response.json().catch(() => null)) as { updatedAt?: string; error?: string } | null;
     if (!response.ok || !body?.updatedAt) throw new Error(body?.error ?? `Không lưu được lên server (mã ${response.status})`);
@@ -109,13 +116,14 @@ export class DrawStore {
       const config = (await response.json()) as SharedConfig | null;
       if (!config?.updatedAt || config.updatedAt === localStorage.getItem(SYNCED_KEY)) return;
       localStorage.setItem(LISTS_KEY, JSON.stringify(config.lists));
-      localStorage.setItem(EXTRA_KEY, JSON.stringify(config.extras));
+      if (config.people) localStorage.setItem(PEOPLE_KEY, JSON.stringify(config.people));
+      else localStorage.removeItem(PEOPLE_KEY);
+      localStorage.setItem(EXTRA_KEY, JSON.stringify(config.extras ?? []));
       localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(config.attendance));
       localStorage.setItem(ORDER_KEY, JSON.stringify(config.order ?? TIER_ORDER));
       localStorage.setItem(SYNCED_KEY, config.updatedAt);
       this.tierOrder.set(this.readOrder());
       this.winnerLists.set(this.readWinnerLists());
-      this.extraPeople.set(this.readExtras());
       this.attendance.set(this.readAttendance());
     } catch {
       // Mất mạng hoặc chạy ở máy dev không có /api.
@@ -165,7 +173,6 @@ export class DrawStore {
     const lists: WinnerLists = { ...this.winnerLists(), [tier]: current.filter((_, i) => i !== index) };
     if (tier === 3) lists.priority = this.priorityNames().filter((name) => normalizeName(name) !== normalizeName(removed));
     this.saveLists(lists);
-    this.retainExtras();
   }
 
   /** Thêm một người vào nhóm Giải Ba được chia đều. Nhóm này chỉ có hai người. */
@@ -183,7 +190,6 @@ export class DrawStore {
     const priority = this.priorityNames();
     if (index < 0 || index >= priority.length) return;
     this.saveLists({ ...this.winnerLists(), priority: priority.filter((_, i) => i !== index) });
-    this.retainExtras();
   }
 
   moveWinner(tier: Tier, index: number, direction: -1 | 1): void {
@@ -224,9 +230,59 @@ export class DrawStore {
     const lists: WinnerLists = { ...this.winnerLists(), [tier]: defaults[tier] };
     if (tier === 3) lists.priority = defaults.priority;
     this.saveLists(lists);
-    // Tên mặc định đã bị bỏ trước đó có thể không còn trên vòng quay.
-    defaults[tier].forEach((name) => this.ensurePerson(name));
-    this.retainExtras();
+  }
+
+  /** Thêm người lên vòng quay. Trả về false nếu tên trống hoặc đã có. */
+  addPerson(name: string): boolean {
+    const trimmed = name.replace(/\s+/g, ' ').trim();
+    if (!trimmed || this.findPerson(trimmed)) return false;
+    this.ensurePerson(trimmed);
+    return true;
+  }
+
+  /** Sửa tên ở vòng quay, các danh sách giải và kết quả đã quay. Trả về false nếu tên trống hoặc trùng người khác. */
+  renamePerson(id: number, name: string): boolean {
+    const person = this.people().find((item) => item.id === id);
+    const trimmed = name.replace(/\s+/g, ' ').trim();
+    const same = this.findPerson(trimmed);
+    if (!person || !trimmed || (same && same.id !== id)) return false;
+    this.savePeople(this.people().map((item) => (item.id === id ? { ...item, name: trimmed } : item)));
+    this.rewriteLists(person.name, trimmed);
+    this.save(this.results().map((r) => (r.personId === id ? { ...r, personName: trimmed } : r)));
+    return true;
+  }
+
+  /** Xoá người khỏi vòng quay và các danh sách giải; kết quả đã quay được giữ. Không xoá người cuối cùng. */
+  removePerson(id: number): void {
+    const person = this.people().find((item) => item.id === id);
+    if (!person || this.people().length <= 1 || this.pending()?.personId === id) return;
+    this.savePeople(this.people().filter((item) => item.id !== id));
+    this.rewriteLists(person.name, null);
+  }
+
+  /** Đưa danh sách trên vòng quay về đúng file gốc. */
+  restorePeople(): void {
+    localStorage.removeItem(PEOPLE_KEY);
+    localStorage.removeItem(EXTRA_KEY);
+    this.people.set(this.filePeople);
+  }
+
+  private findPerson(name: string): Participant | undefined {
+    const key = normalizeName(name);
+    return this.people().find((person) => normalizeName(person.name) === key);
+  }
+
+  private rewriteLists(from: string, to: string | null): void {
+    const key = normalizeName(from);
+    const rewrite = (names: readonly string[]) =>
+      names.flatMap((name) => (normalizeName(name) !== key ? [name] : to ? [to] : []));
+    const lists = this.winnerLists();
+    this.saveLists({ 1: rewrite(lists[1]), 2: rewrite(lists[2]), 3: rewrite(lists[3]), priority: rewrite(this.priorityNames()) });
+  }
+
+  private savePeople(people: Participant[]): void {
+    localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
+    this.people.set(people);
   }
 
   private save(results: DrawResult[]): void {
@@ -237,34 +293,31 @@ export class DrawStore {
   private ensurePerson(name: string): string {
     const trimmed = name.replace(/\s+/g, ' ').trim();
     if (!trimmed) return '';
-    const existing = this.people().find((person) => normalizeName(person.name) === normalizeName(trimmed));
+    const existing = this.findPerson(trimmed);
     if (existing) return existing.name;
-    const id = Math.max(1000, ...this.people().map((person) => person.id), ...this.extraPeople().map((person) => person.id)) + 1;
-    const person: Participant = { id, name: trimmed };
-    const extras = [...this.extraPeople(), person];
-    localStorage.setItem(EXTRA_KEY, JSON.stringify(extras));
-    this.extraPeople.set(extras);
-    this.people.update((list) => [...list, person]);
+    // Không dùng lại id của người đã xoá mà còn nằm trong kết quả hoặc trạng thái vắng mặt.
+    const used = [...this.people().map((p) => p.id), ...this.results().map((r) => r.personId), ...Object.keys(this.attendance()).map(Number)];
+    this.savePeople([...this.people(), { id: Math.max(1000, ...used) + 1, name: trimmed }]);
     return trimmed;
-  }
-
-  /** Người thêm ngoài danh sách chỉ còn trên vòng quay khi vẫn được xét một giải. */
-  private retainExtras(): void {
-    const lists = this.winnerLists();
-    const used = new Set([...lists[1], ...lists[2], ...lists[3], ...this.priorityNames()].map(normalizeName));
-    const extras = this.extraPeople().filter((person) => used.has(normalizeName(person.name)));
-    if (extras.length === this.extraPeople().length) return;
-    const kept = new Set(extras.map((person) => person.id));
-    const removed = new Set(this.extraPeople().filter((person) => !kept.has(person.id)).map((person) => person.id));
-    localStorage.setItem(EXTRA_KEY, JSON.stringify(extras));
-    this.extraPeople.set(extras);
-    this.people.update((list) => list.filter((person) => !removed.has(person.id)));
   }
 
   private withExtras(people: Participant[]): Participant[] {
     const known = new Set(people.map((person) => normalizeName(person.name)));
-    const extras = this.extraPeople().filter((person) => Number.isInteger(person.id) && person.name?.trim() && !known.has(normalizeName(person.name)));
+    const extras = this.readExtras().filter((person) => Number.isInteger(person.id) && person.name?.trim() && !known.has(normalizeName(person.name)));
     return [...people, ...extras];
+  }
+
+  private readPeople(): Participant[] | null {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PEOPLE_KEY) ?? 'null') as unknown;
+      if (!Array.isArray(raw)) return null;
+      const people = raw.filter((person): person is Participant =>
+        !!person && Number.isInteger(person.id) && typeof person.name === 'string' && !!person.name.trim(),
+      );
+      return people.length ? people : null;
+    } catch {
+      return null;
+    }
   }
 
   private readExtras(): Participant[] {
@@ -289,10 +342,24 @@ export class DrawStore {
   }
 
   private defaultLists(): WinnerLists {
-    return { 1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES], 3: [...THIRD_PRIZE_NAMES], priority: [...THIRD_PRIORITY_NAMES] };
+    return { 1: [...PRIORITY_NAMES], 2: [], 3: [...THIRD_PRIZE_NAMES], priority: [...THIRD_PRIORITY_NAMES] };
+  }
+
+  /** Bản cũ lưu sẵn 4 người cho Giải Nhì. Chỉ xoá một lần, sau đó thêm lại 4 người này vẫn được giữ. */
+  private dropOldSecondDefault(): void {
+    if (localStorage.getItem(SECOND_CLEARED_KEY)) return;
+    localStorage.setItem(SECOND_CLEARED_KEY, '1');
+    try {
+      const saved = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null') as Record<string, unknown> | null;
+      if (JSON.stringify(saved?.['2']) !== JSON.stringify(PRIORITY_NAMES)) return;
+      localStorage.setItem(LISTS_KEY, JSON.stringify({ ...saved, 2: [] }));
+    } catch {
+      // Cấu hình hỏng thì readWinnerLists tự dùng mặc định.
+    }
   }
 
   private readWinnerLists(): WinnerLists {
+    this.dropOldSecondDefault();
     const fallback = () => this.defaultLists();
     try {
       const raw = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null') as unknown;
@@ -304,7 +371,7 @@ export class DrawStore {
       const saved = raw as Record<string, unknown>;
       return {
         1: names(saved['1']) ?? [...PRIORITY_NAMES],
-        2: names(saved['2']) ?? [...PRIORITY_NAMES],
+        2: names(saved['2']) ?? [],
         3: names(saved['3']) ?? [...THIRD_PRIZE_NAMES],
         priority: names(saved['priority']) ?? [...THIRD_PRIORITY_NAMES],
       };

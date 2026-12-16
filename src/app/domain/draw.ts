@@ -14,7 +14,7 @@ export interface Participant {
   present?: boolean;
 }
 
-/** Giải Nhất và Giải Nhì: đúng thứ tự này, không random, không thêm người ngoài. */
+/** Danh sách mặc định của Giải Nhất, xét theo thứ tự. */
 export const PRIORITY_NAMES = ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng'] as const;
 
 /** Giải Ba: đúng những người này, không thêm người ngoài danh sách. */
@@ -26,7 +26,7 @@ export const THIRD_PRIZE_NAMES = [
 /** Hai người này được xét trước. Cả hai đủ điều kiện thì mỗi người xác suất 1/2. */
 export const THIRD_PRIORITY_NAMES = ['Nguyễn Đình Thi', 'Hoàng Trung Kiên'] as const;
 
-/** Danh sách người được xét từng hạng. Giải Nhất và Nhì theo thứ tự ưu tiên. */
+/** Danh sách người được xét từng hạng. Chỉ Giải Nhất xét theo thứ tự. */
 export interface WinnerLists {
   1: readonly string[];
   2: readonly string[];
@@ -37,7 +37,8 @@ export interface WinnerLists {
 
 export function namesForTier(tier: Tier, lists?: WinnerLists): readonly string[] {
   if (tier === 3) return lists?.[3] ?? THIRD_PRIZE_NAMES;
-  return lists?.[tier] ?? PRIORITY_NAMES;
+  if (tier === 2) return lists?.[2] ?? [];
+  return lists?.[1] ?? PRIORITY_NAMES;
 }
 
 export function normalizeName(name: string): string {
@@ -86,7 +87,7 @@ export function secureIndex(n: number, next: () => number = randomUint32): numbe
 
 /**
  * Người được xét ở hạng `tier`: nằm trong danh sách của hạng đó, đang có mặt,
- * và chưa trúng giải nào. Giải Nhất/Nhì giữ đúng thứ tự ưu tiên.
+ * và chưa trúng giải nào. Kết quả giữ đúng thứ tự trong danh sách.
  * Kết quả `absent` không chặn — trạng thái có mặt mới quyết định người đó có được xét lại hay không.
  */
 export function eligible(
@@ -101,7 +102,13 @@ export function eligible(
     const key = normalizeName(person.name);
     if (!byName.has(key)) byName.set(key, person);
   }
-  return namesForTier(tier, lists).flatMap((name) => {
+  let names = namesForTier(tier, lists);
+  // Giải Nhì chưa chọn ai: quay cả danh sách, trừ người được xét Giải Nhất và hai người 50/50 của Giải Ba.
+  if (tier === 2 && !names.length) {
+    const reserved = new Set([...namesForTier(1, lists), ...(lists?.priority ?? THIRD_PRIORITY_NAMES)].map(normalizeName));
+    names = people.map((person) => person.name).filter((name) => !reserved.has(normalizeName(name)));
+  }
+  return names.flatMap((name) => {
     const person = byName.get(normalizeName(name));
     if (!person || person.active === false || person.present === false || won.has(person.id)) return [];
     return [person];
@@ -109,7 +116,8 @@ export function eligible(
 }
 
 /**
- * Giải Nhất và Nhì: người đủ điều kiện đứng đầu danh sách ưu tiên.
+ * Giải Nhất: người đủ điều kiện đứng đầu danh sách ưu tiên.
+ * Giải Nhì: quay đều trong danh sách đã cấu hình, hoặc cả danh sách nếu chưa chọn ai.
  * Giải Ba: người trong danh sách ưu tiên nếu còn đủ điều kiện, chia đều;
  * hết những người đó thì quay đều phần còn lại của danh sách đã cấu hình.
  * Hết người thì trả null — không chọn người ngoài danh sách.
@@ -123,7 +131,11 @@ export function pickWinner(
 ): { person: Participant; index: number } | null {
   const pool = eligible(tier, people, results, lists);
   if (!pool.length) return null;
-  if (tier !== 3) return { person: pool[0], index: 0 };
+  if (tier === 1) return { person: pool[0], index: 0 };
+  if (tier === 2) {
+    const index = secureIndex(pool.length, next);
+    return { person: pool[index], index };
+  }
   const preferred = new Set((lists?.priority ?? THIRD_PRIORITY_NAMES).map(normalizeName));
   const priority = pool.filter((person) => preferred.has(normalizeName(person.name)));
   const drawing = priority.length ? priority : pool;

@@ -1,0 +1,61 @@
+<section class="card roster">
+  <div class="title">
+    <h2>Danh sách trên vòng quay ({{ store.roster().length }} người)</h2>
+    <button type="button" class="btn" (click)="restoring.set(true)" [disabled]="!store.ready()">Khôi phục danh sách gốc</button>
+  </div>
+
+  <div class="bar">
+    <form (submit)="add($event)">
+      <input type="text" [value]="newName()" (input)="newName.set(value($event))" placeholder="Tên người mới" aria-label="Tên người mới" autocomplete="off" />
+      <button type="submit" class="btn gold" [disabled]="!store.ready() || !newName().trim()">Thêm người</button>
+    </form>
+    <input type="search" [value]="query()" (input)="query.set(value($event))" placeholder="Tìm theo tên" aria-label="Tìm trong danh sách" />
+  </div>
+  <p class="message" role="status">{{ message() }}</p>
+
+  <ul>
+    @for (person of shown(); track person.id) {
+      <li>
+        @if (editing() === person.id) {
+          <form (submit)="rename($event, person.id)">
+            <input type="text" [value]="draft()" (input)="draft.set(value($event))" [attr.aria-label]="'Sửa tên ' + person.name" autocomplete="off" />
+            <button type="submit">Lưu</button>
+            <button type="button" (click)="editing.set(null)">Huỷ</button>
+          </form>
+        } @else {
+          <span>{{ person.name }}</span>
+          <button type="button" (click)="edit(person)">Sửa</button>
+          <button type="button" (click)="removing.set(person)" [disabled]="store.roster().length <= 1">Xoá</button>
+        }
+      </li>
+    } @empty {
+      <li>Không tìm thấy ai.</li>
+    }
+  </ul>
+</section>
+
+@if (removing(); as person) {
+  <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
+    <div class="card dialog">
+      <h2 id="remove-title">Xoá {{ person.name }}?</h2>
+      <p>Người này sẽ bị bỏ khỏi vòng quay và khỏi các danh sách giải.</p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="removing.set(null)">Huỷ</button>
+        <button type="button" class="btn gold" (click)="remove(person)">Xoá</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (restoring()) {
+  <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="restore-title">
+    <div class="card dialog">
+      <h2 id="restore-title">Khôi phục danh sách gốc?</h2>
+      <p>Mọi người đã thêm, sửa, xoá trên vòng quay sẽ trở về như file ban đầu. Danh sách từng giải không đổi.</p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="restoring.set(false)">Huỷ</button>
+        <button type="button" class="btn gold" (click)="restore()">Khôi phục</button>
+      </div>
+    </div>
+  </div>
+}
