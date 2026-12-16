@@ -27,6 +27,7 @@ Sửa xong thì tải lại trang.
 - Thứ tự quay mặc định: Giải Ba → Giải Nhì → Giải Nhất; đổi được ở màn `/config`.
 - Giải Nhất xét theo thứ tự danh sách; Giải Nhì quay ngẫu nhiên trong danh sách của giải (để trống thì quay cả danh sách, trừ người ở Giải Nhất và hai người 50/50 của Giải Ba); Giải Ba chia 50/50 cho hai người được xét trước.
 - Khách mời (`GUEST_NAMES` trong `src/app/domain/draw.ts`) không trúng Giải Nhì và Giải Ba; những người trong `SECOND_EXCLUDED_NAMES` không trúng Giải Nhì.
+- Những người trong `WHEEL_ONLY_NAMES` chỉ hiển thị trên vòng quay, không trúng giải nào.
 - Người trúng được chọn bằng `crypto.getRandomValues` và lưu trước khi vòng quay chạy.
 - "Vắng mặt, quay lại": không trừ quà, người đó không được quay tiếp.
 - Kết quả lưu trong trình duyệt (localStorage), nên tổng duyệt và quay thật trên cùng trình duyệt sẽ dùng chung kết quả.

@@ -39,6 +39,14 @@ export const SECOND_EXCLUDED_NAMES = [
   'Nguyễn Thị Thùy Linh', 'Nguyễn Thị Kim Dung', 'Trần Xuân Lộc', 'Đỗ Mạnh Thắng', 'Phạm Hồng Sơn',
 ] as const;
 
+/** Chỉ hiển thị trên vòng quay, không được trúng giải nào. */
+export const WHEEL_ONLY_NAMES = [
+  'Nguyễn Anh Tuấn', 'Đặng Văn Bình', 'Nguyễn Đắc Yên', 'Nguyễn Anh Dương', 'Trình Hữu Công Minh',
+  'Phạm Đức Hải', 'Trần Mã Lai', 'Đồng Thị Anh', 'Phạm Công Vinh', 'Lê Đức Tuấn',
+  'Lưu Hữu Hòa', 'Nguyễn Cao Thắng', 'Nguyễn Hồng Giang', 'Vũ Thế Linh', 'Phạm Văn Long',
+  'Lê Minh Tuấn', 'Khổng Bùi Trung', 'Bùi Tiến Dũng', 'Phạm Bá Ngọc',
+] as const;
+
 /** Danh sách người được xét từng hạng. Chỉ Giải Nhất xét theo thứ tự. */
 export interface WinnerLists {
   1: readonly string[];
@@ -122,7 +130,7 @@ export function eligible(
     names = people.map((person) => person.name).filter((name) => !reserved.has(normalizeName(name)));
   }
   const blocked = new Set(
-    [...(tier === 1 ? [] : GUEST_NAMES), ...(tier === 2 ? SECOND_EXCLUDED_NAMES : [])].map(normalizeName),
+    [...WHEEL_ONLY_NAMES, ...(tier === 1 ? [] : GUEST_NAMES), ...(tier === 2 ? SECOND_EXCLUDED_NAMES : [])].map(normalizeName),
   );
   return names.filter((name) => !blocked.has(normalizeName(name))).flatMap((name) => {
     const person = byName.get(normalizeName(name));

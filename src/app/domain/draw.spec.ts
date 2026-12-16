@@ -110,6 +110,13 @@ describe('draw', () => {
     expect(eligible(3, people, [], lists).map((p) => p.name)).toEqual(['Phạm Hồng Sơn']);
   });
 
+  it('người chỉ hiển thị trên vòng quay không trúng giải nào', () => {
+    const people = [{ id: 1, name: 'Phạm Bá Ngọc' }];
+    const lists = { 1: ['Phạm Bá Ngọc'], 2: ['Phạm Bá Ngọc'], 3: ['Phạm Bá Ngọc'] };
+    for (const tier of [1, 2, 3] as Tier[]) expect(eligible(tier, people, [], lists)).toEqual([]);
+    expect(eligible(2, people, [], { ...lists, 2: [] })).toEqual([]);
+  });
+
   it('toàn bộ người ưu tiên vắng thì không chọn người ngoài danh sách', () => {
     expect(pickWinner(1, cast(priority), [], () => 0)).toBeNull();
     expect(pickWinner(2, cast(priority), [], () => 0, secondLists)).toBeNull();
