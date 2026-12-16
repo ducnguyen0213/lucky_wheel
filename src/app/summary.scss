@@ -1,0 +1,67 @@
+/* Tỷ lệ chiều cao trên 16:9: header 14vh + tiêu đề 8vh, bục 66vh, nút 12vh. */
+:host { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+
+.title { height: 8vh; display: flex; align-items: center; font-size: max(20px, 1.9vw); font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; color: #f8fafc; }
+
+.podium { height: 66vh; width: min(100%, 84vw); display: grid; grid-template-columns: 1fr 1.14fr 1fr;
+  grid-template-rows: minmax(0, 1fr); gap: 1.6vw; align-items: end; }
+
+.place { --accent: 125, 211, 252; position: relative; container-type: inline-size; min-width: 0; min-height: 0;
+  height: calc(100% - max(28px, 3.2vh)); display: flex; flex-direction: column; text-align: center;
+  padding: 3.4vh 1.1vw 2vh; border-radius: 24px; border: 1px solid rgba(var(--accent), .2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 30%), rgba(0, 22, 100, .84);
+  backdrop-filter: blur(16px); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .06);
+  animation: fade-up .8s cubic-bezier(.2, .7, .2, 1) both; }
+.place-1 { --accent: 245, 197, 66; order: 2; height: 100%; border-color: rgba(245, 197, 66, .45);
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7), 0 0 80px -10px rgba(245, 197, 66, .22), inset 0 1px 0 rgba(253, 230, 138, .18);
+  animation-delay: .1s; }
+.place-2 { order: 1; animation-delay: .24s; }
+.place-3 { order: 3; animation-delay: .38s; }
+
+.badge { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center;
+  gap: .45em; padding: .4em 1em; border-radius: 99px; border: 1px solid rgba(var(--accent), .4); background: #00186e;
+  color: #cbd5e1; font-size: max(12px, .8vw); font-weight: 600; letter-spacing: .12em; white-space: nowrap; }
+.badge svg { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.place-1 .badge { color: #fde68a; }
+
+h3 { flex: none; font-size: max(14px, 1.15vw); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.place-1 h3 { color: #fcd975; font-size: max(16px, 1.35vw); }
+
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; margin-top: 1.6vh;
+  scrollbar-width: thin; scrollbar-color: var(--cyan) transparent; }
+
+/* Khung sản phẩm: nền tối chuyển mượt, bóng đổ dưới đáy. */
+.showcase { flex: 1 1 0; min-height: 16vh; position: relative; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .06);
+  background: radial-gradient(ellipse at 50% 40%, #1565c8 0%, #073a96 45%, #001a70 100%); }
+.showcase img { position: absolute; z-index: 1; inset: 9% 8% 11%; width: 84%; height: 80%; object-fit: contain;
+  filter: drop-shadow(0 22px 16px rgba(0, 0, 0, .6)) drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
+.showcase img.boxed { background: #e2e8f0; border-radius: 12px; }
+
+.product { flex: none; margin-top: 2vh; font-size: max(13px, 1.05vw); font-weight: 500; color: #e2e8f0; }
+
+ul { flex: none; list-style: none; margin-top: .8vh; }
+li { font-size: 7.4cqi; font-style: normal; font-weight: 700; line-height: 1.4; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.place-1 li { font-size: 7.8cqi; font-weight: 800; background: linear-gradient(180deg, #fde68a 20%, #f59e0b 95%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+ul.many { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2cqi; max-height: 22vh; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--cyan) transparent; }
+ul.many li { font-size: max(13px, 4.2cqi); }
+li.none, .place-1 li.none { background: none; color: #ffffff80; font-weight: 500; }
+
+footer { height: 12vh; display: flex; align-items: center; }
+.back { font: inherit; font-size: max(14px, .9vw); font-weight: 500; color: #e2e8f0; cursor: pointer; padding: .8em 1.8em;
+  border-radius: 99px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(0, 16, 99, .85); backdrop-filter: blur(12px);
+  transition: background .2s, border-color .2s, transform .2s; }
+.back:hover { background: #0a2a8f; border-color: rgba(255, 255, 255, .32); transform: translateY(-1px); }
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(28px); } }
+@media (prefers-reduced-motion: reduce) { .place { animation: none; } .back { transition: none; } }
+
+@media (max-width: 900px) {
+  .podium { height: auto; width: 100%; grid-template-columns: 1fr; grid-template-rows: none; gap: 32px; padding-top: 16px; }
+  .place, .place-1 { order: 0; height: auto; }
+  .body { flex: none; overflow: visible; }
+  .showcase { flex: none; height: 50vw; }
+  .title, footer { height: auto; padding-block: 16px; }
+  li, .place-1 li { font-size: 28px; }
+}

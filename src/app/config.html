@@ -1,0 +1,65 @@
+<main class="stage config">
+  <header class="config-top">
+    <div>
+      <p>Sự kiện</p>
+      <h1>Cấu hình giải thưởng</h1>
+    </div>
+    <a class="btn" routerLink="/">Về màn quay</a>
+  </header>
+
+  @if (store.error(); as error) {
+    <p class="error" role="alert">{{ error }}</p>
+  }
+
+  <div class="columns">
+    @for (tier of tiers; track tier) {
+      <section class="card column">
+        @if (prize(tier); as item) {
+          <img class="prize-img" [src]="item.image" [alt]="item.name" />
+          <p class="product">{{ item.name }}</p>
+        }
+        <h2>{{ tierNames[tier] }}</h2>
+        <p class="hint">Xét từ trên xuống. Người đứng trước được chọn nếu có mặt.</p>
+        <ol>
+          @for (name of store.winnerLists()[tier]; track $index) {
+            <li>
+              <span>{{ name }}</span>
+              <span class="ops">
+                <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
+                <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
+                <button type="button" (click)="store.removeWinner(tier, $index)">Bỏ</button>
+              </span>
+            </li>
+          } @empty {
+            <li class="empty">Chưa có người.</li>
+          }
+        </ol>
+        <form (submit)="add(tier, $event)">
+          <div class="search">
+            <input
+              type="text"
+              [value]="query()[tier]"
+              (input)="onQuery(tier, $event)"
+              (focus)="openTier.set(tier)"
+              (blur)="closeSoon()"
+              placeholder="Chọn trong danh sách hoặc gõ tên mới"
+              autocomplete="off"
+              [attr.aria-label]="'Tìm người ' + tierNames[tier]"
+            />
+            @if (openTier() === tier && (matches(tier).length || canCreate(tier))) {
+              <ul class="suggest">
+                @for (person of matches(tier); track person.id) {
+                  <li><button type="button" (mousedown)="choose(tier, person.name)">{{ person.name }}</button></li>
+                }
+                @if (canCreate(tier) && !matches(tier).length) {
+                  <li><button type="button" (mousedown)="choose(tier, query()[tier])">Thêm «{{ query()[tier].trim() }}»</button></li>
+                }
+              </ul>
+            }
+          </div>
+          <button type="submit" class="btn gold" [disabled]="!query()[tier].trim()">Thêm người</button>
+        </form>
+      </section>
+    }
+  </div>
+</main>

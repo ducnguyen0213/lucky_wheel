@@ -1,0 +1,31 @@
+.config { height: auto; min-height: 100vh; overflow: auto; gap: 2vh; }
+.config-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.config-top p { color: var(--gold); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.config-top h1 { font-size: max(22px, 2vw); }
+.config-top .btn { text-decoration: none; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5vw; align-items: start; }
+.column h2 { font-size: max(20px, 1.6vw); margin-top: 4px; }
+.product { color: var(--muted); margin-top: 4px; }
+.hint { color: var(--muted); font-size: 14px; margin: 8px 0 12px; }
+.column .prize-img { height: min(16vw, 22vh); }
+ol { list-style: none; display: flex; flex-direction: column; gap: 8px; counter-reset: person; }
+ol li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0350a340; }
+ol li::before { counter-increment: person; content: counter(person); flex: none; width: 28px; height: 28px; border-radius: 99px;
+  display: grid; place-items: center; background: linear-gradient(#ffe63c, var(--orange)); color: var(--bg); font-weight: 800; }
+ol li span:first-of-type { flex: 1; min-width: 0; font-weight: 700; }
+ol li.empty { color: var(--muted); }
+ol li.empty::before { content: none; }
+.ops { display: flex; gap: 6px; }
+.ops button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 13px; }
+form { display: flex; gap: 8px; margin-top: 14px; align-items: flex-start; }
+.search { position: relative; flex: 1; min-width: 0; }
+.search input { width: 100%; background: #00124f; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; }
+.suggest { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none;
+  background: #001a70; border: 1px solid var(--line); border-radius: 10px; max-height: 280px; overflow: auto; }
+.suggest button { width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; border-radius: 8px; padding: 8px 10px; }
+.suggest button:hover { background: #0350a359; }
+@media (max-width: 900px) {
+  .columns { grid-template-columns: 1fr; }
+  .column .prize-img { height: 42vw; }
+  form { flex-direction: column; }
+}

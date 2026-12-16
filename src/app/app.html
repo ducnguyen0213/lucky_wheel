@@ -1,0 +1,116 @@
+<main class="stage" [class.summary]="showSummary()">
+  <header class="top">
+    <img class="logos" src="theme/logos.png" alt="AMD, Dynamic Software Solutions, DeepX, IEDTA" />
+    <div class="heading">
+      <h1>Kiến tạo nền tảng số cho tương lai</h1>
+      <p>Tầm nhìn 2027 - 2030</p>
+    </div>
+    <div class="tools">
+      <button type="button" class="btn" (click)="sound.toggle()" title="Bật/tắt âm thanh (M)">
+        {{ sound.muted() ? '🔇' : '🔊' }}
+      </button>
+      <button type="button" class="btn" (click)="toggleFullscreen()" title="Toàn màn hình (F)">⛶</button>
+    </div>
+  </header>
+
+  <div class="tiers" [hidden]="showSummary()">
+    @for (tier of tiers; track tier) {
+      <span [class.on]="store.tier() === tier">{{ tierNames[tier] }}</span>
+    }
+  </div>
+
+  @if (showSummary()) {
+    <app-summary (closed)="showSummary.set(false)" />
+  }
+
+  <!-- Chỉ ẩn, không gỡ, để vòng quay giữ nguyên trạng thái. -->
+  <div class="body" [hidden]="showSummary()">
+    <aside class="side card">
+      @if (store.tier(); as tier) {
+        <small>Đang quay · {{ tierNames[tier] }}</small>
+        @if (store.prize(); as prize) {
+          <img class="prize-img" [src]="prize.image" [alt]="prize.name" />
+          <h2>{{ prize.name }}</h2>
+        }
+      } @else if (store.ready()) {
+        <h2>Đã trao hết giải 🎉</h2>
+      }
+    </aside>
+
+    <div class="center">
+      @if (store.error(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
+      @if (store.unavailable(); as blocked) {
+        <p class="error" role="alert">{{ blocked }}</p>
+      }
+      <div class="wheel-box">
+        <app-wheel [names]="names()" (passed)="onPassed($event)" />
+      </div>
+      @if (showTicker()) {
+        <div class="ticker" [class.idle]="!passing()">{{ passing() || '—' }}</div>
+      }
+      @if (finished()) {
+        <button type="button" class="spin" (click)="showSummary.set(true)">XEM TỔNG KẾT</button>
+      } @else {
+        <button type="button" class="spin" (click)="spin()" [disabled]="!canSpin()">
+          {{ spinning() ? 'ĐANG QUAY…' : 'BẮT ĐẦU QUAY' }}
+        </button>
+      }
+    </div>
+
+    <aside class="side card winners" [class.many]="store.winners().length > 5">
+      <h2>🏆 Đã trúng thưởng</h2>
+      <ul #winnerList>
+        @for (tier of tiers; track tier) {
+          <li [class.on]="store.tier() === tier">
+            <span>{{ tierNames[tier] }}</span>
+            @for (winner of winnersByTier()[tier]; track winner.personId) {
+              <strong [attr.data-id]="winner.personId">{{ winner.personName }}</strong>
+            } @empty {
+              <em>Chưa quay</em>
+            }
+          </li>
+        }
+      </ul>
+      <div class="links">
+        <button type="button" class="link" (click)="showSummary.set(true)" [disabled]="spinning() || !store.winners().length">
+          Xem tổng kết
+        </button>
+        <button type="button" class="link" (click)="confirmingReset.set(true)" [disabled]="spinning() || !store.results().length">
+          Quay lại từ đầu
+        </button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+@if (revealed(); as result) {
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="winner-name">
+    <div class="winner">
+      <h2>🎉 CHÚC MỪNG · {{ tierNames[result.tier] }} 🎉</h2>
+      <div class="name" id="winner-name" [style.--length]="result.personName.length">{{ result.personName }}</div>
+      @if (store.prize(); as prize) {
+        <img [src]="prize.image" [alt]="prize.name" />
+      }
+      <h2>{{ result.prizeName }}</h2>
+      <div class="actions">
+        <button type="button" class="btn gold" (click)="confirm()">Xác nhận</button>
+        <button type="button" class="btn" (click)="store.settle('absent')">Vắng mặt, quay lại</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (confirmingReset()) {
+  <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="card dialog">
+      <h2 id="reset-title">Quay lại từ đầu?</h2>
+      <p>Kết quả trúng thưởng và trạng thái có mặt sẽ bị xoá hết, không khôi phục được.</p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="confirmingReset.set(false)">Huỷ</button>
+        <button type="button" class="btn gold" (click)="reset()">Xoá và quay lại từ đầu</button>
+      </div>
+    </div>
+  </div>
+}

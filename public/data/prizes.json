@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "tier": 1,
+    "name": "Samsung Galaxy Z Fold 8",
+    "image": "prizes/galaxy-z-fold-8-hd.jpg",
+    "quantity": 1,
+    "cutout": "prizes/cutout/galaxy-z-fold-8-hd.png"
+  },
+  {
+    "id": 2,
+    "tier": 2,
+    "name": "Apple AirPods 5",
+    "image": "prizes/airpods-5-hd.jpg",
+    "quantity": 1,
+    "cutout": "prizes/cutout/airpods-5-hd.png"
+  },
+  {
+    "id": 3,
+    "tier": 3,
+    "name": "Apple AirPods 5",
+    "image": "prizes/airpods-5-hd.jpg",
+    "quantity": 1,
+    "cutout": "prizes/cutout/airpods-5-hd.png"
+  }
+]

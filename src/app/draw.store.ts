@@ -1,0 +1,231 @@
+import { Injectable, computed, signal } from '@angular/core';
+import {
+  DrawResult, Participant, Prize, ResultStatus, WinnerLists, currentTier, eligible, nextPrize, normalizeName,
+  pickWinner, unavailableMessage, validate, PRIORITY_NAMES,
+} from './domain/draw';
+
+const STORAGE_KEY = 'lucky-draw.results';
+const ATTENDANCE_KEY = 'lucky-draw.attendance';
+const LISTS_KEY = 'lucky-draw.winner-lists';
+const EXTRA_KEY = 'lucky-draw.extra-people';
+
+@Injectable({ providedIn: 'root' })
+export class DrawStore {
+  readonly people = signal<Participant[]>([]);
+  readonly prizes = signal<Prize[]>([]);
+  readonly results = signal<DrawResult[]>([]);
+  readonly error = signal<string | null>(null);
+  readonly ready = signal(false);
+  /** Ghi đè có mặt/vắng mặt theo id. Thiếu khoá thì dùng dữ liệu gốc, mặc định có mặt. */
+  readonly attendance = signal<Record<number, boolean>>(this.readAttendance());
+  /** Thứ tự người được xét Giải Nhất và Giải Nhì. Thiếu cấu hình thì dùng danh sách mặc định. */
+  readonly winnerLists = signal<WinnerLists>(this.readWinnerLists());
+  /** Người được thêm ngoài file danh sách gốc. */
+  private readonly extraPeople = signal<Participant[]>(this.readExtras());
+
+  /** Kết quả đang chờ xác nhận. */
+  readonly pending = computed(() => this.results().find((r) => r.status === 'pending'));
+  /** Kết quả đã chốt; màn hình chỉ hiển thị theo danh sách này để không lộ người trúng khi đang quay. */
+  readonly settled = computed(() => this.results().filter((r) => r.status !== 'pending'));
+  readonly winners = computed(() => this.settled().filter((r) => r.status === 'confirmed'));
+  readonly roster = computed(() =>
+    this.people().map((person) => ({
+      ...person,
+      present: this.attendance()[person.id] ?? person.present !== false,
+    })),
+  );
+  readonly candidates = computed(() => {
+    const tier = this.tier();
+    return tier ? eligible(tier, this.roster(), this.settled(), this.winnerLists()) : [];
+  });
+  /** Hạng đang quay hết người đủ điều kiện: thông báo, không chọn người khác. */
+  readonly unavailable = computed(() => {
+    if (!this.ready() || this.pending()) return null;
+    const tier = this.tier();
+    if (!tier || !this.prize()) return null;
+    return this.candidates().length ? null : unavailableMessage(tier);
+  });
+  readonly tier = computed(() => this.pending()?.tier ?? currentTier(this.prizes(), this.settled()));
+  readonly prize = computed(() => {
+    const pending = this.pending();
+    if (pending) return this.prizes().find((p) => p.id === pending.prizeId);
+    const tier = this.tier();
+    return tier ? nextPrize(tier, this.prizes(), this.settled()) : undefined;
+  });
+
+  async load(): Promise<void> {
+    try {
+      const [people, prizes] = await Promise.all([
+        this.fetchJson<Participant[]>('data/participants.json'),
+        this.fetchJson<Prize[]>('data/prizes.json'),
+      ]);
+      const roster = this.withExtras(people);
+      const problem = validate(roster, prizes);
+      if (problem) throw new Error(problem);
+      this.people.set(roster);
+      this.prizes.set(prizes);
+      this.results.set(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]'));
+      this.ready.set(true);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /**
+   * Chọn người trúng và lưu ngay, trước khi vòng quay chạy.
+   * Trả về vị trí của người trúng trong danh sách đầy đủ trên vòng quay.
+   */
+  draw(): number | null {
+    const tier = this.tier();
+    const prize = this.prize();
+    if (!this.ready() || this.pending() || !tier || !prize) return null;
+    const picked = pickWinner(tier, this.roster(), this.settled(), undefined, this.winnerLists());
+    if (!picked) return null;
+    const index = this.roster().findIndex((person) => person.id === picked.person.id);
+    if (index < 0) return null;
+    this.save([
+      ...this.results(),
+      {
+        tier, prizeId: prize.id, prizeName: prize.name, personId: picked.person.id, personName: picked.person.name,
+        drawnAt: new Date().toISOString(), status: 'pending',
+      },
+    ]);
+    return index;
+  }
+
+  settle(status: Exclude<ResultStatus, 'pending'>): void {
+    const pending = this.pending();
+    this.save(this.results().map((r) => (r.status === 'pending' ? { ...r, status } : r)));
+    if (status === 'absent' && pending) this.setPresent(pending.personId, false);
+  }
+
+  addWinner(tier: 1 | 2, name: string): void {
+    const canonical = this.ensurePerson(name);
+    if (!canonical) return;
+    const current = this.winnerLists()[tier];
+    if (current.some((item) => normalizeName(item) === normalizeName(canonical))) return;
+    this.saveLists({ ...this.winnerLists(), [tier]: [...current, canonical] });
+  }
+
+  removeWinner(tier: 1 | 2, index: number): void {
+    const current = this.winnerLists()[tier];
+    if (index < 0 || index >= current.length) return;
+    this.saveLists({ ...this.winnerLists(), [tier]: current.filter((_, i) => i !== index) });
+    this.retainExtras();
+  }
+
+  moveWinner(tier: 1 | 2, index: number, direction: -1 | 1): void {
+    const current = [...this.winnerLists()[tier]];
+    const target = index + direction;
+    if (index < 0 || target < 0 || index >= current.length || target >= current.length) return;
+    [current[index], current[target]] = [current[target], current[index]];
+    this.saveLists({ ...this.winnerLists(), [tier]: current });
+  }
+
+  setPresent(id: number, present: boolean): void {
+    const attendance = { ...this.attendance(), [id]: present };
+    localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(attendance));
+    this.attendance.set(attendance);
+  }
+
+  /** Xoá kết quả quay và trạng thái có mặt/vắng mặt, đưa sự kiện về lúc chưa bắt đầu. */
+  reset(): void {
+    localStorage.removeItem(ATTENDANCE_KEY);
+    this.attendance.set({});
+    this.save([]);
+  }
+
+  private save(results: DrawResult[]): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
+    this.results.set(results);
+  }
+
+  private ensurePerson(name: string): string {
+    const trimmed = name.replace(/\s+/g, ' ').trim();
+    if (!trimmed) return '';
+    const existing = this.people().find((person) => normalizeName(person.name) === normalizeName(trimmed));
+    if (existing) return existing.name;
+    const id = Math.max(1000, ...this.people().map((person) => person.id), ...this.extraPeople().map((person) => person.id)) + 1;
+    const person: Participant = { id, name: trimmed };
+    const extras = [...this.extraPeople(), person];
+    localStorage.setItem(EXTRA_KEY, JSON.stringify(extras));
+    this.extraPeople.set(extras);
+    this.people.update((list) => [...list, person]);
+    return trimmed;
+  }
+
+  /** Người thêm ngoài danh sách chỉ còn trên vòng quay khi vẫn được xét một giải. */
+  private retainExtras(): void {
+    const used = new Set([...this.winnerLists()[1], ...this.winnerLists()[2]].map(normalizeName));
+    const extras = this.extraPeople().filter((person) => used.has(normalizeName(person.name)));
+    if (extras.length === this.extraPeople().length) return;
+    const kept = new Set(extras.map((person) => person.id));
+    const removed = new Set(this.extraPeople().filter((person) => !kept.has(person.id)).map((person) => person.id));
+    localStorage.setItem(EXTRA_KEY, JSON.stringify(extras));
+    this.extraPeople.set(extras);
+    this.people.update((list) => list.filter((person) => !removed.has(person.id)));
+  }
+
+  private withExtras(people: Participant[]): Participant[] {
+    const known = new Set(people.map((person) => normalizeName(person.name)));
+    const extras = this.extraPeople().filter((person) => Number.isInteger(person.id) && person.name?.trim() && !known.has(normalizeName(person.name)));
+    return [...people, ...extras];
+  }
+
+  private readExtras(): Participant[] {
+    try {
+      const raw = JSON.parse(localStorage.getItem(EXTRA_KEY) ?? '[]') as unknown;
+      if (!Array.isArray(raw)) return [];
+      return raw.filter((person): person is Participant =>
+        !!person && typeof person === 'object' && Number.isInteger((person as Participant).id) && typeof (person as Participant).name === 'string',
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  private saveLists(lists: WinnerLists): void {
+    localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
+    this.winnerLists.set(lists);
+  }
+
+  private readWinnerLists(): WinnerLists {
+    const fallback = (): WinnerLists => ({ 1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES] });
+    try {
+      const raw = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null') as unknown;
+      if (!raw || typeof raw !== 'object') return fallback();
+      const names = (value: unknown): string[] | null => {
+        if (!Array.isArray(value)) return null;
+        return value.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).map((name) => name.trim());
+      };
+      const first = names((raw as Record<string, unknown>)['1']);
+      const second = names((raw as Record<string, unknown>)['2']);
+      return { 1: first ?? [...PRIORITY_NAMES], 2: second ?? [...PRIORITY_NAMES] };
+    } catch {
+      return fallback();
+    }
+  }
+
+  private readAttendance(): Record<number, boolean> {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) ?? '{}') as unknown;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const attendance: Record<number, boolean> = {};
+      for (const [id, present] of Object.entries(raw)) {
+        const key = Number(id);
+        if (Number.isInteger(key) && typeof present === 'boolean') attendance[key] = present;
+      }
+      return attendance;
+    } catch {
+      return {};
+    }
+  }
+
+  private async fetchJson<T>(url: string): Promise<T> {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Không đọc được ${url}`);
+    return response.json().catch(() => {
+      throw new Error(`File ${url} sai định dạng JSON`);
+    });
+  }
+}

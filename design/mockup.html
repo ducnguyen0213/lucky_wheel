@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucky Draw - Phác thảo giao diện</title>
+<style>
+:root{--bg:#110a2b;--panel:#1d1442;--line:#3a2d6e;--gold:#ffcb45;--text:#f7f2e8;--muted:#a79fc9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Be Vietnam Pro","Segoe UI",sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+nav{display:flex;gap:4px;padding:6px 10px;background:#0a061b;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px}
+nav button{background:none;border:0;color:var(--muted);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--panel);color:var(--gold)}
+section{display:none;flex:1;min-height:0;overflow:auto}
+section.on{display:flex;flex-direction:column}
+h1{font-size:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.btn.gold{background:var(--gold);color:#2a1a00;border-color:var(--gold);font-weight:700}
+
+/* Màn hình quay */
+#stage{background:radial-gradient(ellipse at 50% 45%,#35207a 0%,#110a2b 65%);padding:1.6vh 2vw;gap:1vh}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:clamp(18px,2.2vw,34px);font-weight:800;color:var(--gold);letter-spacing:.04em}
+.tiers{display:flex;gap:8px}
+.tiers span{padding:.6vh 1.2vw;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-size:clamp(12px,1.1vw,18px)}
+.tiers span.on{background:var(--gold);color:#2a1a00;font-weight:800;border-color:var(--gold)}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(200px,22vw) 1fr minmax(200px,22vw);gap:1.5vw}
+.side{align-self:center}
+.side small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.prize-img{background:#fff;border-radius:12px;margin:10px 0;width:100%;aspect-ratio:1;object-fit:contain;max-height:34vh}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.stats b{display:block;font-size:clamp(24px,2.8vw,48px);color:var(--gold)}
+.wheel-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:1.5vh}
+.wheel-box{position:relative;flex:1;min-height:0;width:100%}
+canvas{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain}
+.spin{font-size:clamp(20px,2.2vw,34px);font-weight:800;padding:1.4vh 4vw;border-radius:99px;border:0;background:linear-gradient(#ffe39a,#f2a900);color:#2a1a00;box-shadow:0 0 36px #ffcb4588;cursor:pointer}
+.hint{font-size:12px;color:var(--muted)}
+.won li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+
+.overlay{position:fixed;inset:0;background:#07031acc;display:none;place-items:center;z-index:9}
+.overlay.on{display:grid}
+.winner{text-align:center;width:min(1100px,92vw)}
+.winner .name{font-size:clamp(44px,8vw,128px);font-weight:900;color:var(--gold);text-shadow:0 0 50px #ffcb4599;line-height:1.15;margin:2vh 0}
+.winner img{height:26vh;background:#fff;border-radius:14px}
+.winner div.actions{display:flex;gap:10px;justify-content:center;margin-top:3vh}
+
+/* Quản trị */
+.admin{flex:1;display:grid;grid-template-columns:200px 1fr;min-height:0}
+.admin aside{background:#0a061b;border-right:1px solid var(--line);padding:16px 10px}
+.admin aside div{padding:9px 12px;border-radius:8px;color:var(--muted);cursor:pointer}
+.admin aside div.on{background:var(--panel);color:var(--gold)}
+.content{padding:22px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.grid b{display:block;font-size:34px;color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+input,select{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 12px;font:inherit}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px}
+.pcard img{width:100%;height:160px;object-fit:contain;background:#fff;border-radius:10px;margin-bottom:10px}
+.form{display:grid;grid-template-columns:240px 1fr;gap:12px;max-width:640px;align-items:center}
+@media(max-width:900px){.main{grid-template-columns:1fr;overflow:auto}.wheel-box{height:80vw;flex:none}.admin{grid-template-columns:1fr}.admin aside{display:none}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+
+<section id="stage">
+  <div class="top">
+    <div class="brand">✦ LUCKY DRAW</div>
+    <div class="tiers"><span class="on">Giải Ba</span><span>Giải Nhì</span><span>Giải Nhất</span></div>
+    <button class="btn" title="Âm thanh">🔊</button>
+  </div>
+  <div class="main">
+    <div class="side card">
+      <small>Đang quay · Giải Ba</small>
+      <img class="prize-img" src="assets/airpods-5.png" alt="AirPods 5">
+      <h1>Apple AirPods 5</h1>
+      <div class="stats">
+        <div><b>1</b>giải còn lại</div>
+        <div><b>31</b>người chưa trúng</div>
+      </div>
+    </div>
+    <div class="wheel-wrap">
+      <div class="wheel-box"><canvas id="wheel" width="1000" height="1000"></canvas></div>
+      <button class="spin" id="spin">BẮT ĐẦU QUAY</button>
+      <div class="hint">Phím Space để quay · F toàn màn hình</div>
+    </div>
+    <div class="side card">
+      <small>Đã trúng thưởng</small>
+      <ul class="won">
+        <li>Giải Nhất: chưa quay</li>
+        <li>Giải Nhì: chưa quay</li>
+        <li>Giải Ba: chưa quay</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="admin">
+  <div class="admin">
+    <aside id="menu"></aside>
+    <div class="content" id="content"></div>
+  </div>
+</section>
+
+<div class="overlay" id="overlay">
+  <div class="winner">
+    <h1>🎉 CHÚC MỪNG · GIẢI BA 🎉</h1>
+    <div class="name" id="winnerName">Hoàng Văn Hội</div>
+    <img src="assets/airpods-5.png" alt="AirPods 5">
+    <h1>Apple AirPods 5</h1>
+    <div class="actions">
+      <button class="btn gold" data-close>Xác nhận</button>
+      <button class="btn" data-close>Vắng mặt, quay lại</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Phác thảo tĩnh: tên viết sẵn ở đây chỉ để xem bố cục; ứng dụng thật đọc từ dữ liệu đã nhập.
+const names = "Hoàng Văn Hội,Lê Hải Long,Hà Xuân Sơn,Nguyễn Hữu Đức,Trần Chí Công,Nguyễn Đình Thi,Trần Xuân Lộc,Nguyễn Công Thành,Trần Thanh Phương,Hoàng Trung Kiên,Đàm Bá Quang,Nguyễn Đắc Kiên,Vũ Thị Minh Phượng,Nguyễn Thị Kim Dung,Ngọ Viết Thuyết,Hoàng Đình Thi,Bùi Văn Huy,Đoàn Xuân Phúc,Phạm Kim Bảo,Đoàn Minh Hiếu,Lưu Thị Thùy,Nguyễn Minh Quân,Lê Văn Hùng,Nguyễn Thị Thùy Linh,Phạm Hồng Sơn,Đỗ Mạnh Thắng,Nguyễn Thị Thu Trang,Nguyễn Thị Uyên,Phạm Hồng Diễm,Lê Thị Mỹ Lệ,Nguyễn Thị Thu Thùy".split(",");
+const $ = id => document.getElementById(id);
+
+const ctx = $("wheel").getContext("2d");
+const seg = 2 * Math.PI / names.length, colors = ["#6d3df5", "#2a1b63", "#c0327a", "#1f4bb8"];
+function draw(rot) {
+  ctx.clearRect(0, 0, 1000, 1000);
+  ctx.save(); ctx.translate(500, 500); ctx.rotate(rot);
+  names.forEach((n, i) => {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 470, i * seg, (i + 1) * seg);
+    ctx.fillStyle = colors[i % colors.length]; ctx.fill();
+    ctx.save(); ctx.rotate((i + .5) * seg);
+    ctx.fillStyle = "#fff"; ctx.font = "600 25px 'Segoe UI'"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillText(n, 450, 0); ctx.restore();
+  });
+  ctx.restore();
+  ctx.lineWidth = 18; ctx.strokeStyle = "#ffcb45"; ctx.beginPath(); ctx.arc(500, 500, 478, 0, 7); ctx.stroke();
+  ctx.fillStyle = "#ffcb45"; ctx.beginPath(); ctx.arc(500, 500, 70, 0, 7); ctx.fill();
+  // kim chỉ ở phía trên
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#b07800"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(500, 85); ctx.lineTo(466, 4); ctx.lineTo(534, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+let rot = 0, spinning = false;
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  const limit = Math.floor(2 ** 32 / names.length) * names.length, buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  const win = buf[0] % names.length;
+  const full = 2 * Math.PI, target = -Math.PI / 2 - (win + .5) * seg;
+  const from = rot, to = from + 6 * full + ((target - from) % full + full) % full;
+  const t0 = performance.now(), dur = 6000;
+  requestAnimationFrame(function frame(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    rot = from + (to - from) * (1 - (1 - p) ** 4);
+    draw(rot);
+    if (p < 1) return requestAnimationFrame(frame);
+    spinning = false; $("winnerName").textContent = names[win]; $("overlay").classList.add("on");
+  });
+}
+$("spin").onclick = spin;
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $("overlay").classList.remove("on"));
+
+const table = (head, rows) => `<div class="card"><table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+const head = (title, actions = "") => `<div class="bar"><h1>${title}</h1><div>${actions}</div></div>`;
+const btn = (t, gold) => `<button class="btn ${gold ? "gold" : ""}">${t}</button> `;
+const stats = a => `<div class="grid">${a.map(([v, l]) => `<div class="card"><b>${v}</b>${l}</div>`).join("")}</div>`;
+
+const pages = {
+  "Tổng quan": () => head("Tổng quan", btn("Mở màn hình quay", 1)) +
+    stats([[31, "Người tham gia"], [3, "Phần quà"], [0, "Giải đã quay"], [3, "Giải còn lại"]]) +
+    `<div class="card"><h3>Kết quả gần nhất</h3><p style="color:var(--muted);margin-top:8px">Chưa có lượt quay nào. Mở màn hình quay để bắt đầu.</p></div>`,
+  "Người tham gia": () => head("Người tham gia (31)", btn("Import Excel/CSV") + btn("Dán nhanh") + btn("+ Thêm", 1)) +
+    `<div class="bar"><input placeholder="Tìm tên, mã NV, đơn vị"><select><option>Tất cả</option><option>Đã trúng</option><option>Chưa trúng</option></select></div>` +
+    table(["Mã NV", "Họ và tên", "Đơn vị", "Tham gia", "Check-in", "Trúng thưởng", ""],
+      names.map(n => ["—", n, "—", "<input type=checkbox checked>", "<input type=checkbox>", "<span class=tag>Chưa</span>", "✎ 🗑"])),
+  "Quà tặng": () => head("Quà tặng", btn("Import Excel") + btn("+ Thêm quà", 1)) +
+    `<div class="grid">${[["Giải Ba", "Apple AirPods 5", "airpods-5"], ["Giải Nhì", "Apple AirPods 5", "airpods-5"], ["Giải Nhất", "Samsung Galaxy Z Fold 8", "galaxy-z-fold-8"]]
+      .map(([t, n, i]) => `<div class="card pcard"><img src="assets/${i}.png" alt="${n}"><span class="tag">${t}</span><h3>${n}</h3><p>Còn lại 1 / 1 · Chưa quay</p></div>`).join("")}</div>`,
+  "Lịch sử": () => head("Lịch sử kết quả", btn("In danh sách") + btn("Xuất Excel", 1)) +
+    `<div class="bar"><input placeholder="Tìm người trúng"><select><option>Mọi hạng giải</option><option>Giải Nhất</option><option>Giải Nhì</option><option>Giải Ba</option></select></div>` +
+    table(["STT", "Hạng giải", "Người trúng", "Đơn vị", "Quà tặng", "Thời gian", "Trao quà", ""],
+      [[1, "Giải Ba", "<i>(dòng minh hoạ)</i>", "—", "Apple AirPods 5", "19:45:12", "<span class=tag>Chờ trao</span>", "Chi tiết · Hoàn tác"]]),
+  "Cấu hình": () => head("Cấu hình sự kiện", btn("Lưu", 1)) +
+    `<div class="card"><div class="form">
+    <label>Tên sự kiện</label><input value="Lucky Draw">
+    <label>Logo / banner</label><input type="file">
+    <label>Màu chủ đạo</label><input type="color" value="#ffcb45">
+    <label>Loại người đã trúng</label><input type="checkbox" checked>
+    <label>Số lần trúng tối đa / người</label><input type="number" value="1" disabled>
+    <label>Chỉ người đã check-in</label><input type="checkbox">
+    <label>Khoá thứ tự Ba → Nhì → Nhất</label><input type="checkbox" checked>
+    <label>Âm thanh · Hiệu ứng</label><span><input type="checkbox" checked> <input type="checkbox" checked></span>
+    <label>Thời gian quay (giây)</label><input type="number" value="6">
+    </div></div><div>${btn("Sao lưu dữ liệu")}${btn("Reset sự kiện…")}</div>`
+};
+
+function show(name) {
+  const isStage = name === "Màn quay";
+  $("stage").classList.toggle("on", isStage);
+  $("admin").classList.toggle("on", !isStage);
+  if (!isStage) $("content").innerHTML = pages[name]();
+  document.querySelectorAll("nav button, aside div").forEach(e => e.classList.toggle("on", e.textContent === name));
+}
+for (const n of ["Màn quay", ...Object.keys(pages)]) {
+  const b = document.createElement("button"); b.textContent = n; b.onclick = () => show(n); $("nav").append(b);
+  const d = document.createElement("div"); d.textContent = n; d.onclick = () => show(n); $("menu").append(d);
+}
+addEventListener("keydown", e => { if (e.code === "Space" && $("stage").classList.contains("on") && !$("overlay").classList.contains("on")) { e.preventDefault(); spin(); } });
+draw(0); show("Màn quay");
+</script>
+</body>
+</html>
