@@ -19,21 +19,78 @@
           <p class="product">{{ item.name }}</p>
         }
         <h2>{{ tierNames[tier] }}</h2>
-        <p class="hint">Xét từ trên xuống. Người đứng trước được chọn nếu có mặt.</p>
-        <ol>
-          @for (name of store.winnerLists()[tier]; track $index) {
-            <li>
-              <span>{{ name }}</span>
-              <span class="ops">
-                <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
-                <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
-                <button type="button" (click)="store.removeWinner(tier, $index)">Bỏ</button>
-              </span>
-            </li>
-          } @empty {
-            <li class="empty">Chưa có người.</li>
+        @if (tier === 3) {
+          <p class="hint">{{ thirdHint() }}</p>
+          <p class="group">Hai người 50/50</p>
+          <ol class="unordered">
+            @for (name of priorityNames(); track name) {
+              <li>
+                <span>{{ name }}</span>
+                <span class="ops">
+                  <button type="button" (click)="store.removeThirdPriority($index)">Bỏ</button>
+                </span>
+              </li>
+            } @empty {
+              <li class="empty">Chưa chọn.</li>
+            }
+          </ol>
+          @if (priorityNames().length < 2) {
+            <form (submit)="addPriority($event)">
+              <div class="search">
+                <input
+                  type="text"
+                  [value]="priorityQuery()"
+                  (input)="onPriorityQuery($event)"
+                  (focus)="priorityOpen.set(true)"
+                  (blur)="closePriority()"
+                  placeholder="Chọn hoặc gõ người 50/50"
+                  autocomplete="off"
+                  aria-label="Tìm người ưu tiên Giải Ba"
+                />
+                @if (priorityOpen() && (priorityMatches().length || canCreatePriority())) {
+                  <ul class="suggest">
+                    @for (person of priorityMatches(); track person.id) {
+                      <li><button type="button" (mousedown)="choosePriority(person.name)">{{ person.name }}</button></li>
+                    }
+                    @if (canCreatePriority() && !priorityMatches().length) {
+                      <li><button type="button" (mousedown)="choosePriority(priorityQuery())">Thêm «{{ priorityQuery().trim() }}»</button></li>
+                    }
+                  </ul>
+                }
+              </div>
+              <button type="submit" class="btn gold" [disabled]="!priorityQuery().trim()">Thêm người</button>
+            </form>
           }
-        </ol>
+          <p class="group">Những người còn lại</p>
+          <ol class="unordered">
+            @for (name of restNames(); track name) {
+              <li>
+                <span>{{ name }}</span>
+                <span class="ops">
+                  <button type="button" (click)="store.removeWinner(3, restIndex(name))">Bỏ</button>
+                </span>
+              </li>
+            } @empty {
+              <li class="empty">Chưa có người.</li>
+            }
+          </ol>
+        } @else {
+          <p class="hint">Xét từ trên xuống. Người đứng trước được chọn nếu có mặt.</p>
+          <ol>
+            @for (name of store.winnerLists()[tier]; track $index) {
+              <li>
+                <span>{{ name }}</span>
+                <span class="ops">
+                  <button type="button" (click)="store.moveWinner(tier, $index, -1)" [disabled]="$index === 0">Lên</button>
+                  <button type="button" (click)="store.moveWinner(tier, $index, 1)" [disabled]="$index === store.winnerLists()[tier].length - 1">Xuống</button>
+                  <button type="button" (click)="store.removeWinner(tier, $index)">Bỏ</button>
+                </span>
+              </li>
+            } @empty {
+              <li class="empty">Chưa có người.</li>
+            }
+          </ol>
+        }
         <form (submit)="add(tier, $event)">
           <div class="search">
             <input

@@ -46,7 +46,7 @@ describe('draw', () => {
   const priority = ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguyễn Thị Thúy Mai', 'Lê Thị Phượng'];
   const third = [
     'Nguyễn Hữu Đức', 'Trần Chí Công', 'Trần Thanh Phương', 'Nguyễn Đình Thi',
-    'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Hoàng Trung Kiên', 'Lê Văn Hùng',
+    'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Hoàng Trung Kiên', 'Lê Văn Hùng', 'Vũ Thị Minh Phượng',
   ];
   const outsider = 'Người Ngoài Danh Sách';
 
@@ -142,10 +142,25 @@ describe('draw', () => {
     }
     expect(winners).toEqual([
       'Nguyễn Đình Thi', 'Hoàng Trung Kiên',
-      'Nguyễn Hữu Đức', 'Trần Chí Công', 'Trần Thanh Phương', 'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Lê Văn Hùng',
+      'Nguyễn Hữu Đức', 'Trần Chí Công', 'Trần Thanh Phương', 'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Lê Văn Hùng', 'Vũ Thị Minh Phượng',
     ]);
     expect(pickWinner(3, cast(), results)).toBeNull();
     expect(unavailableMessage(3)).toContain('Không chọn người ngoài danh sách');
+  });
+
+  it('Giải Ba dùng danh sách đã cấu hình và không chọn người ngoài danh sách đó', () => {
+    const lists = { 1: priority, 2: priority, 3: ['Nguyễn Đình Thi', 'Hoàng Trung Kiên', 'Lê Văn Hùng'] };
+    expect(eligible(3, cast(), [], lists).map((p) => p.name)).toEqual(lists[3]);
+    expect(pickWinner(3, cast(), [], () => 0, lists)?.person.name).toBe('Nguyễn Đình Thi');
+    expect(pickWinner(3, cast(), [], () => 1, lists)?.person.name).toBe('Hoàng Trung Kiên');
+    expect(pickWinner(3, cast(['Nguyễn Đình Thi', 'Hoàng Trung Kiên']), [], () => 0, lists)?.person.name).toBe('Lê Văn Hùng');
+  });
+
+  it('Giải Ba chia đều đúng hai người ưu tiên đã cấu hình', () => {
+    const lists = { 1: priority, 2: priority, 3: third, priority: ['Trần Chí Công', 'Lê Văn Hùng'] };
+    expect(pickWinner(3, cast(), [], () => 0, lists)?.person.name).toBe('Trần Chí Công');
+    expect(pickWinner(3, cast(), [], () => 1, lists)?.person.name).toBe('Lê Văn Hùng');
+    expect(pickWinner(3, cast(['Trần Chí Công', 'Lê Văn Hùng']), [], () => 0, lists)?.person.name).toBe('Nguyễn Hữu Đức');
   });
 
   it('phát hiện dữ liệu không hợp lệ', () => {

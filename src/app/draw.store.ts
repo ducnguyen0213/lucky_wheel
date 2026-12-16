@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
-  DrawResult, Participant, Prize, ResultStatus, WinnerLists, currentTier, eligible, nextPrize, normalizeName,
-  pickWinner, unavailableMessage, validate, PRIORITY_NAMES,
+  DrawResult, Participant, Prize, ResultStatus, Tier, WinnerLists, currentTier, eligible, nextPrize, normalizeName,
+  pickWinner, unavailableMessage, validate, PRIORITY_NAMES, THIRD_PRIZE_NAMES, THIRD_PRIORITY_NAMES,
 } from './domain/draw';
 
 const STORAGE_KEY = 'lucky-draw.results';
@@ -18,7 +18,7 @@ export class DrawStore {
   readonly ready = signal(false);
   /** Ghi đè có mặt/vắng mặt theo id. Thiếu khoá thì dùng dữ liệu gốc, mặc định có mặt. */
   readonly attendance = signal<Record<number, boolean>>(this.readAttendance());
-  /** Thứ tự người được xét Giải Nhất và Giải Nhì. Thiếu cấu hình thì dùng danh sách mặc định. */
+  /** Người được xét từng hạng. Thiếu cấu hình thì dùng danh sách mặc định. */
   readonly winnerLists = signal<WinnerLists>(this.readWinnerLists());
   /** Người được thêm ngoài file danh sách gốc. */
   private readonly extraPeople = signal<Participant[]>(this.readExtras());
@@ -99,7 +99,7 @@ export class DrawStore {
     if (status === 'absent' && pending) this.setPresent(pending.personId, false);
   }
 
-  addWinner(tier: 1 | 2, name: string): void {
+  addWinner(tier: Tier, name: string): void {
     const canonical = this.ensurePerson(name);
     if (!canonical) return;
     const current = this.winnerLists()[tier];
@@ -107,14 +107,35 @@ export class DrawStore {
     this.saveLists({ ...this.winnerLists(), [tier]: [...current, canonical] });
   }
 
-  removeWinner(tier: 1 | 2, index: number): void {
+  removeWinner(tier: Tier, index: number): void {
     const current = this.winnerLists()[tier];
     if (index < 0 || index >= current.length) return;
-    this.saveLists({ ...this.winnerLists(), [tier]: current.filter((_, i) => i !== index) });
+    const removed = current[index];
+    const lists: WinnerLists = { ...this.winnerLists(), [tier]: current.filter((_, i) => i !== index) };
+    if (tier === 3) lists.priority = this.priorityNames().filter((name) => normalizeName(name) !== normalizeName(removed));
+    this.saveLists(lists);
     this.retainExtras();
   }
 
-  moveWinner(tier: 1 | 2, index: number, direction: -1 | 1): void {
+  /** Thêm một người vào nhóm Giải Ba được chia đều. Nhóm này chỉ có hai người. */
+  addThirdPriority(name: string): void {
+    const priority = this.priorityNames();
+    if (priority.length >= 2) return;
+    const canonical = this.ensurePerson(name);
+    if (!canonical || priority.some((item) => normalizeName(item) === normalizeName(canonical))) return;
+    const list = this.winnerLists()[3];
+    const next = list.some((item) => normalizeName(item) === normalizeName(canonical)) ? list : [...list, canonical];
+    this.saveLists({ ...this.winnerLists(), 3: next, priority: [...priority, canonical] });
+  }
+
+  removeThirdPriority(index: number): void {
+    const priority = this.priorityNames();
+    if (index < 0 || index >= priority.length) return;
+    this.saveLists({ ...this.winnerLists(), priority: priority.filter((_, i) => i !== index) });
+    this.retainExtras();
+  }
+
+  moveWinner(tier: Tier, index: number, direction: -1 | 1): void {
     const current = [...this.winnerLists()[tier]];
     const target = index + direction;
     if (index < 0 || target < 0 || index >= current.length || target >= current.length) return;
@@ -156,7 +177,8 @@ export class DrawStore {
 
   /** Người thêm ngoài danh sách chỉ còn trên vòng quay khi vẫn được xét một giải. */
   private retainExtras(): void {
-    const used = new Set([...this.winnerLists()[1], ...this.winnerLists()[2]].map(normalizeName));
+    const lists = this.winnerLists();
+    const used = new Set([...lists[1], ...lists[2], ...lists[3], ...this.priorityNames()].map(normalizeName));
     const extras = this.extraPeople().filter((person) => used.has(normalizeName(person.name)));
     if (extras.length === this.extraPeople().length) return;
     const kept = new Set(extras.map((person) => person.id));
@@ -184,13 +206,19 @@ export class DrawStore {
     }
   }
 
+  private priorityNames(): string[] {
+    return [...(this.winnerLists().priority ?? THIRD_PRIORITY_NAMES)];
+  }
+
   private saveLists(lists: WinnerLists): void {
     localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
     this.winnerLists.set(lists);
   }
 
   private readWinnerLists(): WinnerLists {
-    const fallback = (): WinnerLists => ({ 1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES] });
+    const fallback = (): WinnerLists => ({
+      1: [...PRIORITY_NAMES], 2: [...PRIORITY_NAMES], 3: [...THIRD_PRIZE_NAMES], priority: [...THIRD_PRIORITY_NAMES],
+    });
     try {
       const raw = JSON.parse(localStorage.getItem(LISTS_KEY) ?? 'null') as unknown;
       if (!raw || typeof raw !== 'object') return fallback();
@@ -198,9 +226,13 @@ export class DrawStore {
         if (!Array.isArray(value)) return null;
         return value.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).map((name) => name.trim());
       };
-      const first = names((raw as Record<string, unknown>)['1']);
-      const second = names((raw as Record<string, unknown>)['2']);
-      return { 1: first ?? [...PRIORITY_NAMES], 2: second ?? [...PRIORITY_NAMES] };
+      const saved = raw as Record<string, unknown>;
+      return {
+        1: names(saved['1']) ?? [...PRIORITY_NAMES],
+        2: names(saved['2']) ?? [...PRIORITY_NAMES],
+        3: names(saved['3']) ?? [...THIRD_PRIZE_NAMES],
+        priority: names(saved['priority']) ?? [...THIRD_PRIORITY_NAMES],
+      };
     } catch {
       return fallback();
     }

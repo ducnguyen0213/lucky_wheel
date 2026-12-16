@@ -95,6 +95,34 @@ describe('DrawStore', () => {
     expect(store.winnerLists()[1]).not.toContain('Hoàng Văn Hội');
   });
 
+  it('đổi được hai người chia 50/50 của Giải Ba', async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const store = TestBed.inject(DrawStore);
+    await store.load();
+    expect(store.winnerLists().priority).toEqual(['Nguyễn Đình Thi', 'Hoàng Trung Kiên']);
+    store.removeThirdPriority(0);
+    store.addThirdPriority('Hoàng Văn Hội');
+    expect(store.winnerLists().priority).toEqual(['Hoàng Trung Kiên', 'Hoàng Văn Hội']);
+    store.addThirdPriority('Lê Hải Long');
+    expect(store.winnerLists().priority).toEqual(['Hoàng Trung Kiên', 'Hoàng Văn Hội']);
+  });
+
+  it('cấu hình Giải Ba thay danh sách người được xét', async () => {
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+    const store = TestBed.inject(DrawStore);
+    await store.load();
+    expect(store.winnerLists()[3]).toContain('Nguyễn Đình Thi');
+    while (store.winnerLists()[3].length) store.removeWinner(3, 0);
+    store.addWinner(3, 'Hoàng Văn Hội');
+
+    store.draw();
+    store.settle('confirmed');
+    store.draw();
+    store.settle('confirmed');
+    store.draw();
+    expect(store.pending()?.personName).toBe('Hoàng Văn Hội');
+  });
+
   it('thêm được người ngoài danh sách gốc và người đó có trên vòng quay', async () => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     const store = TestBed.inject(DrawStore);

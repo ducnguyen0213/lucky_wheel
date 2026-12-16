@@ -20,20 +20,23 @@ export const PRIORITY_NAMES = ['Phạm Thị Son', 'Vũ Trọng Đức', 'Nguy�
 /** Giải Ba: đúng những người này, không thêm người ngoài danh sách. */
 export const THIRD_PRIZE_NAMES = [
   'Nguyễn Hữu Đức', 'Trần Chí Công', 'Trần Thanh Phương', 'Nguyễn Đình Thi',
-  'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Hoàng Trung Kiên', 'Lê Văn Hùng',
+  'Nguyễn Đắc Kiên', 'Phạm Hồng Sơn', 'Hoàng Trung Kiên', 'Lê Văn Hùng', 'Vũ Thị Minh Phượng'
 ] as const;
 
 /** Hai người này được xét trước. Cả hai đủ điều kiện thì mỗi người xác suất 1/2. */
 export const THIRD_PRIORITY_NAMES = ['Nguyễn Đình Thi', 'Hoàng Trung Kiên'] as const;
 
-/** Danh sách người được xét Giải Nhất và Giải Nhì, theo thứ tự ưu tiên. */
+/** Danh sách người được xét từng hạng. Giải Nhất và Nhì theo thứ tự ưu tiên. */
 export interface WinnerLists {
   1: readonly string[];
   2: readonly string[];
+  3: readonly string[];
+  /** Giải Ba: những người này được xét trước và chia đều. Thiếu thì dùng danh sách mặc định. */
+  priority?: readonly string[];
 }
 
 export function namesForTier(tier: Tier, lists?: WinnerLists): readonly string[] {
-  if (tier === 3) return THIRD_PRIZE_NAMES;
+  if (tier === 3) return lists?.[3] ?? THIRD_PRIZE_NAMES;
   return lists?.[tier] ?? PRIORITY_NAMES;
 }
 
@@ -107,8 +110,8 @@ export function eligible(
 
 /**
  * Giải Nhất và Nhì: người đủ điều kiện đứng đầu danh sách ưu tiên.
- * Giải Ba: Nguyễn Đình Thi hoặc Hoàng Trung Kiên nếu còn đủ điều kiện;
- * cả hai vắng hoặc đã trúng thì mới quay đều những người còn lại trong danh sách.
+ * Giải Ba: người trong danh sách ưu tiên nếu còn đủ điều kiện, chia đều;
+ * hết những người đó thì quay đều phần còn lại của danh sách đã cấu hình.
  * Hết người thì trả null — không chọn người ngoài danh sách.
  */
 export function pickWinner(
@@ -121,7 +124,7 @@ export function pickWinner(
   const pool = eligible(tier, people, results, lists);
   if (!pool.length) return null;
   if (tier !== 3) return { person: pool[0], index: 0 };
-  const preferred = new Set(THIRD_PRIORITY_NAMES.map(normalizeName));
+  const preferred = new Set((lists?.priority ?? THIRD_PRIORITY_NAMES).map(normalizeName));
   const priority = pool.filter((person) => preferred.has(normalizeName(person.name)));
   const drawing = priority.length ? priority : pool;
   const person = drawing[secureIndex(drawing.length, next)];
