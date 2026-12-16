@@ -83,7 +83,7 @@ describe('draw', () => {
   });
 
   it('Giải Nhì chưa chọn ai thì quay cả danh sách, trừ người của Giải Nhất và hai người 50/50', () => {
-    expect(eligible(2, cast(), []).map((p) => p.name)).toEqual([outsider, ...third.filter((name) => !['Nguyễn Đình Thi', 'Hoàng Trung Kiên'].includes(name))]);
+    expect(eligible(2, cast(), []).map((p) => p.name)).toEqual([outsider, ...third.filter((name) => !['Nguyễn Đình Thi', 'Hoàng Trung Kiên', 'Phạm Hồng Sơn'].includes(name))]);
     expect(eligible(2, cast([outsider, ...third]), [])).toEqual([]);
   });
 
@@ -100,6 +100,14 @@ describe('draw', () => {
       expect(eligible(tier, people, [], lists).map((p) => p.name)).toEqual(['Người Thường']);
     expect(eligible(2, people, [], { ...lists, 1: [], 2: [] }).map((p) => p.name)).toEqual(['Người Thường']);
     expect(eligible(1, people, [], lists).map((p) => p.name)).toEqual(['Hoàng Văn Hội']);
+  });
+
+  it('người bị loại riêng không trúng Giải Nhì nhưng vẫn được xét Giải Ba', () => {
+    const people = [{ id: 1, name: 'Phạm Hồng Sơn' }, { id: 2, name: 'Người Thường' }];
+    const lists = { 1: [], 2: [], 3: ['Phạm Hồng Sơn'] };
+    expect(eligible(2, people, [], lists).map((p) => p.name)).toEqual(['Người Thường']);
+    expect(eligible(2, people, [], { ...lists, 2: ['Phạm Hồng Sơn'] })).toEqual([]);
+    expect(eligible(3, people, [], lists).map((p) => p.name)).toEqual(['Phạm Hồng Sơn']);
   });
 
   it('toàn bộ người ưu tiên vắng thì không chọn người ngoài danh sách', () => {

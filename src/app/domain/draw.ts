@@ -33,6 +33,12 @@ export const GUEST_NAMES = [
   'Phạm Thị Mai Hương',
 ] as const;
 
+/** Những người này không được trúng Giải Nhì. Các giải khác không bị ảnh hưởng. */
+export const SECOND_EXCLUDED_NAMES = [
+  'Nguyễn Thị Uyên', 'Phạm Hồng Diễm', 'Lê Thị Mỹ Lệ', 'Nguyễn Thị Thu Thùy', 'Nguyễn Thị Thu Trang',
+  'Nguyễn Thị Thùy Linh', 'Nguyễn Thị Kim Dung', 'Trần Xuân Lộc', 'Đỗ Mạnh Thắng', 'Phạm Hồng Sơn',
+] as const;
+
 /** Danh sách người được xét từng hạng. Chỉ Giải Nhất xét theo thứ tự. */
 export interface WinnerLists {
   1: readonly string[];
@@ -115,8 +121,10 @@ export function eligible(
     const reserved = new Set([...namesForTier(1, lists), ...(lists?.priority ?? THIRD_PRIORITY_NAMES)].map(normalizeName));
     names = people.map((person) => person.name).filter((name) => !reserved.has(normalizeName(name)));
   }
-  const guests = new Set(tier === 1 ? [] : GUEST_NAMES.map(normalizeName));
-  return names.filter((name) => !guests.has(normalizeName(name))).flatMap((name) => {
+  const blocked = new Set(
+    [...(tier === 1 ? [] : GUEST_NAMES), ...(tier === 2 ? SECOND_EXCLUDED_NAMES : [])].map(normalizeName),
+  );
+  return names.filter((name) => !blocked.has(normalizeName(name))).flatMap((name) => {
     const person = byName.get(normalizeName(name));
     if (!person || person.active === false || person.present === false || won.has(person.id)) return [];
     return [person];
